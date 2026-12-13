@@ -1,7 +1,25 @@
 // Unit tests for stream-core.ts — pure hub:// protocol helpers. Run via npm test.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { contentTypeFor, parseRange, cacheControlFor } from '../stream-core.ts'
+import { audioOrigin, streamTrackId, contentTypeFor, parseRange, cacheControlFor } from '../stream-core.ts'
+
+test('audio routes name exactly one positive safe library id', () => {
+  assert.equal(streamTrackId('track/42'), 42)
+  for (const route of ['', '42', 'track/0', 'track/-1', 'track/12/34', 'track/1.5', 'track/99999999999999999999', 'cover.jpg']) {
+    assert.equal(streamTrackId(route), null)
+  }
+})
+
+test('audio reads use the packaged renderer origin or the configured dev origin', () => {
+  assert.equal(audioOrigin(null), null)
+  assert.equal(audioOrigin('file://'), 'file://')
+  assert.equal(audioOrigin('null'), 'null')
+  assert.equal(audioOrigin('https://example.org'), null)
+  const dev = 'http://localhost:5173/'
+  assert.equal(audioOrigin('http://localhost:5173', dev), 'http://localhost:5173')
+  assert.equal(audioOrigin('http://localhost:5174', dev), null)
+  assert.equal(audioOrigin('null', dev), null)
+})
 
 test('contentTypeFor: audio + image extensions, case-insensitive, with fallback', () => {
   assert.equal(contentTypeFor('x.m4a'), 'audio/mp4')

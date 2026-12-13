@@ -1,5 +1,6 @@
+import './styles/library.css'
 import React, { useCallback, useEffect, useState } from 'react'
-import { Pencil, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import TrackList from './components/TrackList'
 import PlayerBar from './components/PlayerBar'
@@ -28,7 +29,8 @@ import { hub } from './lib/ipc'
 
 export default function App() {
   const { load, rightPanelOpen, panelMode, toggleRightPanel, selectedTrackId, addPaths } = useLibraryStore()
-  const { vizFullscreen, setVizFullscreen } = usePlayerStore()
+  const vizFullscreen = usePlayerStore(s => s.vizFullscreen)
+  const setVizFullscreen = usePlayerStore(s => s.setVizFullscreen)
   const swipeOpen = useSwipeStore((s) => s.tagId !== null)
   const [dragActive, setDragActive] = useState(false)
   const [utilityMode, setUtilityMode] = useState<UtilityMode | null>(null)
@@ -155,7 +157,7 @@ export default function App() {
     setUtilityFullscreen(fullscreen)
   }
 
-  // Stable identities: App re-renders ~4x/sec while a track plays (the currentTime tick), and a
+  // Stable identities: a
   // fresh callback each time would re-reconcile the whole mounted game for as long as the
   // cabinet is parked open.
   const handleOpenArcade = useCallback(() => {
@@ -219,7 +221,7 @@ export default function App() {
       <div className="relative z-[1] flex flex-1 overflow-hidden">
         <Sidebar onOpenUtility={handleOpenUtility} onOpenArcade={handleOpenArcade} />
 
-        <main className="flex-1 flex flex-col overflow-hidden" style={{ background: '#000' }}>
+        <main className="flex-1 min-w-0 flex flex-col overflow-hidden" style={{ background: '#000' }}>
           <TrackList />
         </main>
 
@@ -252,17 +254,6 @@ export default function App() {
       <div className="relative z-[1]">
         <PlayerBar />
       </div>
-
-      {!showMetadataPanel && (
-        <button
-          onClick={toggleRightPanel}
-          title="Edit metadata & tags"
-          className="metal-key fixed right-4 w-7 h-7 flex items-center justify-center shadow-lg z-10"
-          style={{ bottom: 'calc(80px + 12px)' }}
-        >
-          <Pencil size={12} />
-        </button>
-      )}
 
       {vizFullscreen && (
         <FullscreenVisualizer source="analyser" onClose={handleCloseFullscreen} />

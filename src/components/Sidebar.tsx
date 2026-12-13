@@ -42,7 +42,7 @@ export default function Sidebar({ onOpenUtility, onOpenArcade }: {
 }) {
   const { playlists, tags, sidebarView, setSidebarView, load, loadTags, loadPlaylists, renamePlaylist, renameTag, loading, tracks, driveBytes } =
     useLibraryStore()
-  const { playTrack } = usePlayerStore()
+  const playTrack = usePlayerStore(s => s.playTrack)
   const { openMenu } = useContextMenuStore()
   const [newTagName, setNewTagName] = useState('')
   const [showTagInput, setShowTagInput] = useState(false)
@@ -218,7 +218,7 @@ export default function Sidebar({ onOpenUtility, onOpenArcade }: {
 
   return (
     <aside
-      className="flex-shrink-0 flex flex-col overflow-hidden"
+      className="library-nav flex-shrink-0 flex flex-col overflow-hidden"
       style={{ width: 210, borderRight: '1px solid rgb(var(--accent-rgb) / 0.18)', background: 'var(--bg-1)' }}
     >
       {/* Scrolling region — library / playlists / tags (the only part that scrolls) */}
@@ -226,7 +226,7 @@ export default function Sidebar({ onOpenUtility, onOpenArcade }: {
       {/* Library */}
       <SectionLabel label="LIBRARY" />
       <NavItem
-        label="all tracks"
+        label="All tracks"
         active={isActive('all')}
         onClick={() => setSidebarView({ kind: 'all' })}
         count={totalCount}
@@ -292,7 +292,7 @@ export default function Sidebar({ onOpenUtility, onOpenArcade }: {
         )
       )}
       {playlists.length === 0 && !showPlaylistInput && (
-        <p className="px-[14px] pb-2 font-term text-[12px]" style={{ color: 'rgb(var(--ink-rgb) / 0.30)' }}>
+        <p className="px-[14px] pb-2 font-term text-[12px]" style={{ color: 'rgb(var(--ink-rgb) / 0.60)' }}>
           no playlists
         </p>
       )}
@@ -355,7 +355,7 @@ export default function Sidebar({ onOpenUtility, onOpenArcade }: {
         )
       )}
       {tags.length === 0 && !showTagInput && (
-        <p className="px-[14px] pb-2 font-term text-[12px]" style={{ color: 'rgb(var(--ink-rgb) / 0.30)' }}>
+        <p className="px-[14px] pb-2 font-term text-[12px]" style={{ color: 'rgb(var(--ink-rgb) / 0.60)' }}>
           no tags
         </p>
       )}
@@ -379,13 +379,13 @@ export default function Sidebar({ onOpenUtility, onOpenArcade }: {
 
         {/* Songs */}
         <div className="flex items-center gap-1.5 mb-1.5">
-          <span className="font-mono text-[9px] flex-shrink-0" style={{ color: 'rgb(var(--ink-rgb) / 0.40)', width: 36 }}>SONGS</span>
+          <span className="font-mono text-[9px] flex-shrink-0" style={{ color: 'rgb(var(--ink-rgb) / 0.64)', width: 36 }}>SONGS</span>
           <span className="font-mono text-[9px] tabular-nums" style={{ color: 'var(--accent)' }}>{totalCount}</span>
         </div>
 
         {/* Space */}
         <div className="flex items-center gap-1.5 mb-1.5">
-          <span className="font-mono text-[9px] flex-shrink-0" style={{ color: 'rgb(var(--ink-rgb) / 0.40)', width: 36 }}>SPACE</span>
+          <span className="font-mono text-[9px] flex-shrink-0" style={{ color: 'rgb(var(--ink-rgb) / 0.64)', width: 36 }}>SPACE</span>
           <div className="flex-1 relative" style={{ height: 4, background: 'rgb(var(--accent-rgb) / 0.06)', border: '1px solid rgb(var(--accent-rgb) / 0.12)' }}>
             <div style={{ position: 'absolute', left: 0, top: 0, height: '100%', width: `${spaceRatio * 100}%`, background: '#FFB000', boxShadow: '0 0 4px #FFB000' }} />
           </div>
@@ -394,11 +394,11 @@ export default function Sidebar({ onOpenUtility, onOpenArcade }: {
 
         {/* Length */}
         <div className="flex items-center gap-1.5 mb-1.5">
-          <span className="font-mono text-[9px] flex-shrink-0" style={{ color: 'rgb(var(--ink-rgb) / 0.40)', width: 36 }}>LENGTH</span>
+          <span className="font-mono text-[9px] flex-shrink-0" style={{ color: 'rgb(var(--ink-rgb) / 0.64)', width: 36 }}>LENGTH</span>
           <span className="font-mono text-[9px] tabular-nums" style={{ color: 'var(--accent2)' }}>{lengthDisplay}</span>
         </div>
         <div className="flex items-center justify-between pt-1.5 mt-0.5" style={{ borderTop: '1px dashed rgb(var(--accent-rgb) / 0.10)' }}>
-          <span className="font-mono text-[9px] uppercase tracking-[1px]" style={{ color: 'rgb(var(--ink-rgb) / 0.30)' }}>UPTIME</span>
+          <span className="font-mono text-[9px] uppercase tracking-[1px]" style={{ color: 'rgb(var(--ink-rgb) / 0.60)' }}>UPTIME</span>
           <UptimeClock />
         </div>
       </div>
@@ -417,7 +417,7 @@ export default function Sidebar({ onOpenUtility, onOpenArcade }: {
             borderRadius: 0,
           }}
         >
-          {loading ? '> scanning...' : '> reindex'}
+          {loading ? '> scanning...' : 'Reindex'}
         </button>
       </div>
       </div>
@@ -434,11 +434,11 @@ function SectionLabel({
 }) {
   return (
     <div
-      className="flex items-center px-[14px] pt-[12px] pb-[6px]"
+      className="library-section flex items-center px-[14px] pt-[12px] pb-[6px]"
       style={{ borderTop: '1px dashed rgb(var(--accent-rgb) / 0.08)' }}
     >
       <span className="font-term text-[12px] tracking-[1.5px]" style={{ color: 'var(--accent2)' }}>
-        ▼ {label}
+        {label}
       </span>
       <div className="flex-1" />
       {action}
@@ -536,7 +536,7 @@ function NavItem({
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
-      className="w-full flex items-center gap-2 px-[14px] py-[4px] text-left transition-colors"
+      className="library-link w-full flex items-center gap-2 px-[14px] py-[4px] text-left transition-colors"
       style={
         active
           ? {
@@ -544,16 +544,16 @@ function NavItem({
               background: 'linear-gradient(90deg, rgb(var(--accent-rgb) / 0.15), transparent)',
               textShadow: '0 0 6px var(--accent)',
             }
-          : { color: 'rgb(var(--ink-rgb) / 0.55)' }
+          : { color: '#bacad3' }
       }
     >
       <span className="font-term text-[14px] w-3 flex-shrink-0 select-none">
         {active ? '>' : ' '}
       </span>
-      <span className="flex-shrink-0" style={{ opacity: active ? 1 : 0.4 }}>{icon}</span>
+      <span className="flex-shrink-0" style={{ opacity: active ? 1 : 0.72 }}>{icon}</span>
       <span className="flex-1 font-term text-[14px] truncate" title={label}>{label}</span>
       {count !== undefined && (
-        <span className="font-term text-[12px]" style={{ color: 'rgb(var(--ink-rgb) / 0.30)' }}>
+        <span className="font-term text-[12px]" style={{ color: 'rgb(var(--ink-rgb) / 0.60)' }}>
           {String(count).padStart(4, '0')}
         </span>
       )}

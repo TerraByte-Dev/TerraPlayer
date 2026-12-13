@@ -7,10 +7,7 @@ import type { StateStorage } from 'zustand/middleware'
  * with the frame timestamp (the value rAF passes its callback, or
  * performance.now()); it returns true at most once per `minIntervalMs`. The rAF
  * keeps firing at the display refresh rate, but the gated work runs at the
- * target rate. Used to publish audio frames to the popout at ~30 fps instead of
- * ~60 — the analyser is smoothed (smoothingTimeConstant 0.8) and the visualizer
- * has its own peak decay, so the result is visually identical for half the
- * cross-process structured-clone traffic.
+ * target rate.
  */
 export function createFrameThrottle(minIntervalMs: number): (now: number) => boolean {
   let last = -Infinity

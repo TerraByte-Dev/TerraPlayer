@@ -53,3 +53,15 @@ export function parseRange(range: string | null, size: number): { start: number;
 export function cacheControlFor(contentType: string): string | null {
   return contentType.startsWith('image/') ? 'public, max-age=31536000, immutable' : null
 }
+
+/** Audio requests carry an indexed track ID. Legacy cover URLs still use an encoded path. */
+export function streamTrackId(route: string): number | null {
+  const m = /^track\/([1-9]\d*)$/.exec(route)
+  return m && Number.isSafeInteger(Number(m[1])) ? Number(m[1]) : null
+}
+
+// Only the player origin may consume audio via Web Audio. No wildcard or credentials.
+export function audioOrigin(origin: string | null, devUrl?: string): string | null {
+  if (devUrl) return origin === new URL(devUrl).origin ? origin : null
+  return origin === 'file://' || origin === 'null' ? origin : null
+}

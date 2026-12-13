@@ -103,6 +103,11 @@ need no IPC.
 
 ## Contributor workflow
 
+For a local preview requested by the maintainer, keep the work on a local branch,
+run the checks in step 5 and share the results and screenshots locally. The publication
+steps below apply when submitting the branch for review. Use sample music for public
+screenshots so personal libraries and paths stay private.
+
 1. **Get the code.**
    - **Invited collaborators** push branches straight to this repo. `main` is protected: every change lands through a PR
      that @TerraByte-Dev approves (CODEOWNERS + ruleset), so nothing you push can reach `main` on its own.

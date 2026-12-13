@@ -350,8 +350,8 @@ export const hub = {
   onDownloaderInstallEvent: (cb: (e: InstallEvent) => void) => window.hub.onDownloaderInstallEvent(cb),
 }
 
-export function trackUrl(path: string): string {
-  return `hub://localhost/${encodeURIComponent(path)}`
+export function trackUrl(id: number): string {
+  return `hub://localhost/track/${id}`
 }
 
 export function fmtDuration(seconds: number): string {
