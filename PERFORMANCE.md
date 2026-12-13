@@ -5,7 +5,40 @@ audited, the behavior-preserving optimizations that shipped, and the higher-risk
 items intentionally deferred (with rationale). It's a living doc — add to it when
 you do perf work so the next pass starts from the map, not from scratch.
 
-## How this round was audited
+## Windows memory check for 2.7
+
+Measure the packaged player with no debugger attached. The target is under 200 MB of
+private resident memory for the whole process tree. Use decimal MB and sum Windows
+`WorkingSetPrivate` across the main process and its descendants. This excludes shared
+pages. Private committed bytes can be higher. Sampled peaks depend on the display,
+library, artwork and activity. This is a release test, not a hard limit.
+
+Start the player and run the following command in a second PowerShell window.
+
+```powershell
+./scripts/measure-memory.ps1 -Seconds 90
+```
+
+Pass `-PlayerId <main-process-id>` if several copies are open or the visualizer has
+focus. Scroll a library with covers, play and skip songs, seek into a crossfade, open
+Settings, cycle all four fullscreen scenes and open and close the popout several times.
+Pause and return to the library. The script exits with code 1 if a sample reaches
+200 MB. Windows counters update periodically and may miss short spikes.
+
+- The packaged renderer streams drive-based tracks and cached covers directly. The
+  fallback protocol bounds queued data. The outgoing deck drops its media after a
+  crossfade. The Web Audio graph, updater and heavier panels load on demand.
+- Library scans iterate SQLite rows and total file sizes during the missing-file
+  check. The default view reuses the scan's ascending ID order.
+- Windows uses software rendering and one raster thread to reduce driver cache growth.
+  This moves work to the CPU. See [Visualizer](VISUALIZER.md) for canvas budgets.
+  The popout can share a renderer process with the main window. It receives compact
+  frequency data without a second audio decoder.
+- The Windows installer omits redundant copies of libraries compiled into the renderer,
+  source maps, native sources and non-Windows SQLite binaries. In particular, keeping
+  thousands of unused icon modules out of the ASAR reduces its in-memory file index.
+
+## Earlier performance audit
 
 A multi-agent sweep read every hot subsystem — React render paths, the audio +
 visualizer pipeline, Electron main/IPC + SQLite, the `hub://` stream protocol,

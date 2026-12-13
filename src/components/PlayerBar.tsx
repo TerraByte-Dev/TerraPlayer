@@ -42,6 +42,15 @@ const TICK_MARKS = Array.from({ length: 21 }, (_, i) => (
   />
 ))
 
+// A paused element can keep its demuxer, decoded frames and read-ahead buffers.
+// Retire the outgoing source only after any overlap has finished.
+function releaseDeck(el: HTMLAudioElement | null) {
+  if (!el?.hasAttribute('src')) return
+  el.pause()
+  el.removeAttribute('src')
+  el.load()
+}
+
 export default function PlayerBar() {
   const {
     currentTrack,
@@ -96,14 +105,22 @@ export default function PlayerBar() {
     return state.repeat === 'all' && state.activeQueue().length > 1   // repeat-all wraps to a NEW track only with >1
   }
 
+  const preampDb = useSettingsStore((s) => s.preampDb)
+  const mono = useSettingsStore((s) => s.mono)
+  const hasTrack = !!track
+  // Create both decks and apply saved preferences before the first track starts.
   useEffect(() => {
+    if (!hasTrack) return
     const a = deckARef.current, b = deckBRef.current
     if (!a || !b || connectedRef.current) return
     connectDeck(a, 'a')
     connectDeck(b, 'b')
     a.volume = b.volume = usePlayerStore.getState().volume
     connectedRef.current = true
-  }, [])
+  }, [hasTrack])
+  useEffect(() => { if (hasTrack) setEqBands(eq.bands) }, [hasTrack, eq.bands])
+  useEffect(() => { if (hasTrack) setPreampDb(preampDb) }, [hasTrack, preampDb])
+  useEffect(() => { if (hasTrack) setMono(mono) }, [hasTrack, mono])
 
   // Start the new current track. A crossfade (overlap) happens ONLY on an end-of-track auto-advance — the
   // outgoing deck plays its tail and ramps down while the incoming ramps up. A MANUAL change (clicking a
@@ -111,7 +128,12 @@ export default function PlayerBar() {
   // (a clean cut) — never a fade. crossfadeArmedRef is set by the near-end handler just before it advances,
   // so it tells us which case this is.
   useEffect(() => {
-    if (!track) return
+    if (!track) {
+      clearRetire()
+      releaseDeck(deckARef.current)
+      releaseDeck(deckBRef.current)
+      return
+    }
     const sec = fadeSecRef.current
     const autoAdvance = crossfadeArmedRef.current   // true only when the previous song ran into this one
     crossfadeArmedRef.current = false
@@ -121,7 +143,7 @@ export default function PlayerBar() {
     const fromEl = deckEl(fromDeck)
     if (!toEl) return
     clearRetire()
-    toEl.src = trackUrl(track.id)
+    toEl.src = trackUrl(track)
     toEl.load()
     toEl.playbackRate = speedRef.current      // el.load() resets the rate; re-assert it
     if (isPlaying) {
@@ -132,15 +154,15 @@ export default function PlayerBar() {
       rampDeck(toDeck, 1, blend ? sec : 0)
       if (blend && fromEl) {
         rampDeck(fromDeck, 0, sec)
-        retireTimerRef.current = window.setTimeout(() => { fromEl.pause(); retireTimerRef.current = null }, sec * 1000 + 60)
+        retireTimerRef.current = window.setTimeout(() => { releaseDeck(fromEl); retireTimerRef.current = null }, sec * 1000 + 60)
       } else if (fromEl) {
         rampDeck(fromDeck, 0, 0)
-        fromEl.pause()
+        releaseDeck(fromEl)
       }
     } else {
       rampDeck(toDeck, 1, 0)                   // staged but silent until play
       rampDeck(fromDeck, 0, 0)
-      if (fromEl) fromEl.pause()
+      releaseDeck(fromEl)
     }
     activeDeckRef.current = toDeck
   }, [track?.id])
@@ -158,8 +180,8 @@ export default function PlayerBar() {
     } else {
       // Pause whatever is sounding — the active deck and any still-retiring outgoing deck. No fade: play/pause
       // is instant (the crossfade is strictly a song→song transition).
-      deckARef.current?.pause()
-      deckBRef.current?.pause()
+      el.pause()
+      releaseDeck(deckEl(activeDeckRef.current === 'a' ? 'b' : 'a'))
       clearRetire()
     }
   }, [isPlaying])
@@ -234,17 +256,6 @@ export default function PlayerBar() {
     })
   }, [isPlaying, track?.id, track?.title, track?.artist, track?.coverUrl, currentTime, duration, volume, upNext, publishedQueue, publishedIndex, snapshotEpoch, popoutOpen])
 
-  // Apply the 10-band EQ. eq.bands is always a fresh array (store copies on every change), so this fires on
-  // every preset/band change.
-  useEffect(() => {
-    setEqBands(eq.bands)
-  }, [eq.bands])
-
-  // Apply persisted pre-amp + mono + speed prefs to the graph / element (initial + on change).
-  const preampDb = useSettingsStore((s) => s.preampDb)
-  const mono = useSettingsStore((s) => s.mono)
-  useEffect(() => { setPreampDb(preampDb) }, [preampDb])
-  useEffect(() => { setMono(mono) }, [mono])
   useEffect(() => {
     if (deckARef.current) deckARef.current.playbackRate = speed
     if (deckBRef.current) deckBRef.current.playbackRate = speed
@@ -364,16 +375,16 @@ export default function PlayerBar() {
     const list = await window.hub.listDisplays()
     setDisplays(list)
     if (list.length === 1) {
-      await window.hub.openVisualizerPopout(list[0].id)
-      setPopoutOpen(true)
+      await handlePickDisplay(list[0].id)
     } else {
       setShowDisplayPicker((v) => !v)
     }
   }
 
   async function handlePickDisplay(displayId: number) {
-    await window.hub.openVisualizerPopout(displayId)
-    setPopoutOpen(true)
+    if (await window.hub.prepareVisualizerPopout(displayId)) {
+      setPopoutOpen(!!window.open('visualizer.html', '_blank'))
+    }
     setShowDisplayPicker(false)
   }
 

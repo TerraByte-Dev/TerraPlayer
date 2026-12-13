@@ -190,7 +190,7 @@ export type VisualizerCommand =
 declare global {
   interface Window {
     hub: {
-      scanLibrary(): Promise<{ playlists: PlaylistSummary[]; tracks: Track[]; summary: ScanSummary }>
+      scanLibrary(): Promise<{ totalBytes: number; playlists: PlaylistSummary[]; tracks: Track[]; summary: ScanSummary }>
       refreshTrack(path: string): Promise<Track | null>
       listFolders(): Promise<LibraryFolder[]>
       addFolder(path: string): Promise<LibraryFolder[]>
@@ -199,7 +199,6 @@ declare global {
       removeTrackFromLibrary(trackId: number): Promise<{ ok: boolean; reason?: string; cancelled?: boolean }>
       pickFolder(): Promise<string | null>
       suggestMusicFolder(): Promise<{ path: string; exists: boolean }>
-      getDriveStats(): Promise<{ totalBytes: number }>
       isPathInLibrary(path: string): Promise<boolean>
       deleteTrack(trackId: number): Promise<{ ok?: boolean; path?: string; reason?: string; cancelled?: boolean }>
       getPathForFile(file: File): string
@@ -257,7 +256,7 @@ declare global {
       onDownloaderInstallEvent(cb: (e: InstallEvent) => void): () => void
       // Visualizer / display
       listDisplays(): Promise<DisplayInfo[]>
-      openVisualizerPopout(displayId: number): Promise<void>
+      prepareVisualizerPopout(displayId: number): Promise<boolean>
       closeVisualizerPopout(): Promise<void>
       setMainFullscreen(fullscreen: boolean): Promise<void>
       onMainFullscreenChange(cb: (fullscreen: boolean) => void): () => void
@@ -295,7 +294,6 @@ export const hub = {
   removeTrackFromLibrary: (trackId: number) => window.hub.removeTrackFromLibrary(trackId),
   pickFolder: () => window.hub.pickFolder(),
   suggestMusicFolder: () => window.hub.suggestMusicFolder(),
-  getDriveStats: () => window.hub.getDriveStats(),
   deleteTrack: (trackId: number) => window.hub.deleteTrack(trackId),
   getPathForFile: (file: File) => window.hub.getPathForFile(file),
   writeTags: (path: string, tags: StandardTags) => window.hub.writeTags(path, tags),
@@ -350,8 +348,18 @@ export const hub = {
   onDownloaderInstallEvent: (cb: (e: InstallEvent) => void) => window.hub.onDownloaderInstallEvent(cb),
 }
 
-export function trackUrl(id: number): string {
-  return `hub://localhost/track/${id}`
+// In the installed player Chromium can stream local files directly into the deck.
+// Keep the indexed hub route for the dev server and non-drive paths. Only a drive
+// letter can precede the path, and filename characters cannot become URL syntax.
+export function trackUrl(track: Pick<Track, 'id' | 'path'>, protocol = window.location.protocol): string {
+  const path = track.path
+  if (protocol === 'file:' && /^[A-Za-z]:[\\/]/.test(path) && /\.(mp3|m4a)$/i.test(path)) {
+    const parts = path.slice(3).split(/[\\/]/)
+    if (parts.every(p => p && p !== '.' && p !== '..' && !p.includes(':'))) {
+      return 'file:///' + path.slice(0, 2) + '/' + parts.map(encodeURIComponent).join('/')
+    }
+  }
+  return `hub://localhost/track/${track.id}`
 }
 
 export function fmtDuration(seconds: number): string {

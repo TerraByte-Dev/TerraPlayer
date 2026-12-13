@@ -64,7 +64,7 @@ export function drawScene(c: Context, s: SoundFrame, v: VizSettings, colors: Col
   const power = v.intensity * (reduced ? 0.35 : 1.3)
   const strike = reduced ? 0 : power * s.pulse
   const t = s.time + v.seed * 1.781
-  const detail = v.eco || height < 400 ? 0.55 : 1
+  const detail = v.eco || height < 400 ? 0.55 : 0.8
   const [a, b] = colors
   c.save()
   c.fillStyle = '#020408'

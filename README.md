@@ -32,10 +32,9 @@
 ---
 
 TerraPlayer points at folders of music you already own, indexes them into a local **SQLite** library, and plays
-them through a custom in-process stream — wrapped in a green-phosphor mainframe UI with a visualizer built for a
+them directly from disk in a green-phosphor interface with a visualizer built for a
 second monitor. It's **genuinely offline**: no account, no telemetry, no open ports, fonts bundled — a fresh
-launch makes **zero** network requests. The only thing that ever touches the internet is the optional, explicit
-music downloader, and only when you ask it to.
+launch makes **zero** network requests. The downloader and update checker go online only when you ask.
 
 ## Get started
 
@@ -115,9 +114,9 @@ and open the visualizer from the banner. Select a track to edit its metadata and
 ## Architecture
 
 Electron **main** ↔ **preload** (`contextBridge` → `window.hub`) ↔ a React **renderer**. The library is a local
-SQLite database (`better-sqlite3`, stored under `%APPDATA%/TerraPlayer`), and local files are served to the
-`<audio>` element through a custom in-process **`hub://`** stream protocol that honors range requests, so
-seeking is instant. A few orientation points:
+SQLite database (`better-sqlite3`, stored under `%APPDATA%/TerraPlayer`), and the installed player streams indexed
+MP3 and M4A files directly from Windows drives. Development and non-drive paths use the in-process
+**`hub://`** protocol with support for range requests.
 
 - `electron/main.ts` — IPC handlers, the popout-visualizer window + the electron-updater wiring.
 - `electron/ipc/*` — `library` (scan → SQLite), `stream` (the `hub://` protocol), `metadata`, `downloader` + `ytauth`.

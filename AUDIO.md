@@ -25,14 +25,15 @@ lives in `src/lib/audio-math.ts`.
 
 ## Local playback in Electron
 
-The decks and timer use `hub://localhost/track/<id>`. The main process resolves each ID
-through the local library. Cover art keeps its existing image URL format. Neither route
-starts a web server.
+The audio graph starts on first use. For indexed MP3 and M4A files on a Windows drive, the
+installed player passes an escaped file URL to the decks and timer. Chromium handles seeking
+and buffering directly. The player unloads the outgoing deck after a skip or completed crossfade.
 
-Both decks request audio with `crossOrigin="anonymous"`. The protocol returns the
-matching renderer origin on full and partial audio responses so Chromium can pass the
-samples into Web Audio. When testing playback, seek within a song and check that the
-spectrum still moves. An advancing playhead alone can miss a silent audio graph.
+Development and non-drive paths use `hub://localhost/track/<id>`. The main process resolves
+the ID through the library and limits the streaming adapter to one queued chunk. Both decks
+use `crossOrigin="anonymous"`. The fallback protocol returns the matching renderer origin
+on full and partial audio responses so the analyser receives samples. Check the spectrum
+after seeking as well as checking the playhead.
 
 ## Equalizer (Settings → Audio)
 

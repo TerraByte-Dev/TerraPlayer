@@ -25,10 +25,17 @@ export function getAudioContext(): AudioContext {
   return ctx
 }
 
+export const FFT_SIZE = 2048
+
+// Idle canvases can paint their resting state without starting an audio service.
+export function currentAnalyser() {
+  return analyser
+}
+
 export function getAnalyser(): AnalyserNode {
   if (!analyser) {
     analyser = getAudioContext().createAnalyser()
-    analyser.fftSize = 2048
+    analyser.fftSize = FFT_SIZE
     analyser.minDecibels = -88
     analyser.maxDecibels = -14
     analyser.smoothingTimeConstant = 0.45

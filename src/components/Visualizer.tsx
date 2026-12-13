@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { getAnalyser } from '@/lib/audio'
+import { currentAnalyser, FFT_SIZE } from '@/lib/audio'
 import { DEFAULT_PALETTE, lerpStops, resolvePalette, type Palette } from '@/lib/viz-palette'
 import { THEME_EVENT } from '@/lib/theme'
 import { usePlayerStore } from '@/store/player'
@@ -21,7 +21,8 @@ function Visualizer({ height = 40 }: { height?: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rafRef = useRef<number>(0)
   const peakRef = useRef<Float32Array>(new Float32Array(BAR_COUNT).fill(0))
-  const isPlaying = usePlayerStore((s) => s.isPlaying)
+  // The fullscreen scene covers the mini spectrum. Stop its analyser reads and draw loop.
+  const isPlaying = usePlayerStore((s) => s.isPlaying && !s.vizFullscreen)
   const isPlayingRef = useRef(isPlaying)
   const startRef = useRef<(() => void) | null>(null)
   const paletteRef = useRef<Palette>(DEFAULT_PALETTE)
@@ -51,12 +52,11 @@ function Visualizer({ height = 40 }: { height?: number }) {
     observer.observe(canvas)
     window.addEventListener('resize', onResize)
 
-    const analyser = getAnalyser()
-    const dataArray = new Uint8Array(analyser.frequencyBinCount)
-    const binCount = analyser.frequencyBinCount
+    const binCount = FFT_SIZE / 2
+    const dataArray = new Uint8Array(binCount)
 
     function draw() {
-      if (isPlayingRef.current) analyser.getByteFrequencyData(dataArray)
+      if (isPlayingRef.current) currentAnalyser()?.getByteFrequencyData(dataArray)
       else dataArray.fill(0)
 
       ctx!.clearRect(0, 0, W_CSS, H_CSS)

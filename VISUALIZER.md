@@ -19,7 +19,7 @@ Move the pointer to show the controls. They fade after a few seconds of playback
 - **Theme** follows the player. Glacier, Nebula and Solar change the scene colors independently.
 - **Sensitivity** scales the audio response. **Glow** adjusts light intensity. **Motion** sets the speed of the pattern. At zero, the music can still move the scene.
 - **Stars**, **Embers**, **Atmosphere** and **Grid** work across scenes. Rotation and spectrum layers appear where relevant.
-- **Eco mode** limits drawing to 30 fps and about 0.92 megapixels. Standard mode targets up to 60 fps and 2.07 megapixels.
+- **Eco mode** limits drawing to 30 fps and 0.52 megapixels. Standard mode targets up to 45 fps with a 0.92 megapixel canvas in fullscreen and 0.59 megapixels in the popout. The controls stay at display resolution.
 - **Reduce motion** in Appearance stops pattern travel, suppresses impact pulses, softens the audio response and caps drawing at 20 fps.
 - **Reset** restores the visualizer defaults. Existing saved layer choices migrate to Spectrum. A fresh installation opens on Eclipse.
 

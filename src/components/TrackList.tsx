@@ -122,7 +122,9 @@ export default function TrackList() {
   // Sorted + filtered — memoized to avoid recomputing on every player tick
   const filtered = useMemo(() => {
     const base: Track[] = sidebarView.kind === 'all' ? visibleTracks() : asyncTracks
-    const sorted = [...base].sort((a, b) => {
+    // The library scan already returns ascending IDs and in-place metadata edits
+    // preserve that order. Keep a shared reference for the common unfiltered view.
+    const sorted = sidebarView.kind === 'all' && sortKey === 'added' && sortAsc ? base : [...base].sort((a, b) => {
       if (sortKey === 'added') {
         return sortAsc ? a.id - b.id : b.id - a.id
       }
@@ -151,9 +153,7 @@ export default function TrackList() {
   // it, which is what "position in line" should do.
   const addOrder = useMemo(() => {
     const order = new Map<number, number>()
-    ;[...storeTracks]
-      .sort((a, b) => a.id - b.id)
-      .forEach((t, i) => order.set(t.id, i + 1))
+    storeTracks.forEach((t, i) => order.set(t.id, i + 1))
     return order
   }, [storeTracks])
 

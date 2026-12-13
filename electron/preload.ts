@@ -13,7 +13,6 @@ contextBridge.exposeInMainWorld('hub', {
     ipcRenderer.invoke('lib:removeTrackFromLibrary', trackId),
   pickFolder: () => ipcRenderer.invoke('lib:pickFolder'),
   suggestMusicFolder: () => ipcRenderer.invoke('lib:suggestMusicFolder'),
-  getDriveStats: () => ipcRenderer.invoke('lib:getDriveStats'),
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
   writeTags: (path: string, tags: Record<string, string | number>) =>
     ipcRenderer.invoke('meta:writeTags', path, tags),
@@ -92,7 +91,7 @@ contextBridge.exposeInMainWorld('hub', {
   },
 
   // Visualizer — popout window
-  openVisualizerPopout: (displayId: number) => ipcRenderer.invoke('viz:popout', displayId),
+  prepareVisualizerPopout: (displayId: number) => ipcRenderer.invoke('viz:popout', displayId),
   closeVisualizerPopout: () => ipcRenderer.invoke('viz:close'),
   onPopoutClosed: (cb: () => void) => {
     const handler = () => cb()

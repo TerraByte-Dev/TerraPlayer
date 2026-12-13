@@ -8,11 +8,12 @@
   --rule: #cbdfff26;
 }
 .viz-backdrop, .viz-hud { position: absolute; inset: 0; }
-.viz-hud { pointer-events: none; transition: opacity 400ms; }
-.viz-hud > * { pointer-events: auto; }
+/* Fade only the controls so the compositor doesn't need a full-display HUD surface. */
+.viz-hud { pointer-events: none; }
+.viz-hud > * { pointer-events: auto; transition: opacity 400ms; }
 .viz-sleep:not(:has(:focus-visible)) { cursor: none; }
-.viz-sleep:not(:has(:focus-visible)) .viz-hud { opacity: 0; }
-.viz-sleep:not(:has(:focus-visible)) .viz-hud > * { pointer-events: none; }
+.viz-sleep:not(:has(:focus-visible)) .viz-hud > * { opacity: 0; pointer-events: none; }
+.viz-sleep:not(:has(:focus-visible)) .viz-top > button { pointer-events: none; }
 .viz-glass {
   background: #080f16ed;
   border: 1px solid var(--rule);

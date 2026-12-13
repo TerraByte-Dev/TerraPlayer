@@ -129,3 +129,6 @@
   .welcome-art { width: 260px; }
   .library-nav .library-section { padding-top: 10px; }
 }
+
+/* Keep the audio elements and the library's scroll position while the stage covers them. */
+.showing-scene > :not(.viz-stage) { visibility: hidden; }

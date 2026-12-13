@@ -24,7 +24,9 @@ export function registerHubProtocol(): void {
 // unit-tested). This module wires them into protocol.handle.
 
 function streamToWeb(stream: Readable): ReadableStream<Uint8Array> {
-  return Readable.toWeb(stream) as ReadableStream<Uint8Array>
+  // The default adapter can treat the Node byte watermark as a count of chunks,
+  // eagerly buffering whole tracks. Queue at most one chunk ahead of Chromium.
+  return Readable.toWeb(stream, { strategy: { highWaterMark: 1 } }) as ReadableStream<Uint8Array>
 }
 
 // Call after app is ready
