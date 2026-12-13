@@ -1,6 +1,6 @@
 {
   "name": "terra-player",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Offline desktop media player",
   "author": "TerraByte Solutions LLC",
   "license": "MIT",
@@ -48,7 +48,12 @@
     },
     "files": [
       "out/**/*",
-      "!out/**/*.map"
+      "!out/**/*.map",
+      "!node_modules/lucide-react/dist/**/*",
+      "!node_modules/{react,react-dom,scheduler,zustand,use-sync-external-store}/**/*.{js,mjs,ts}",
+      "!node_modules/**/*.map",
+      "!node_modules/better-sqlite3/{deps,src}/**/*",
+      "!node_modules/better-sqlite3/prebuilds/{linux*,darwin*}.node"
     ],
     "win": {
       "target": "nsis",
