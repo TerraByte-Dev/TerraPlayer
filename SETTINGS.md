@@ -46,21 +46,17 @@ conversion safe — no per-theme background tuning, no contrast regressions.
 The `theme.test.mjs` suite asserts the `THEMES` list stays well-formed (unique ids, valid
 hex swatches, default present).
 
-### What is *not* themed (by design)
+### Canvas colors
 
-Canvas surfaces can't read CSS variables, and some of their palettes are intentional
-semantics, so they keep fixed colors:
-
-- **Spectrum visualizer** (`Visualizer.tsx`) — a classic green→amber→red VU ramp.
-- **Fullscreen visualizer** (`FullscreenVisualizer.tsx`) — its own gradient art palette.
-- **Whiteboard utility** (`utilities/UtilityOverlay.tsx`) — a drawing-tool color palette.
+The mini spectrum and the fullscreen visualizer read the active theme. Fullscreen also offers three
+independent palettes in Visuals. The whiteboard keeps its own drawing colors.
 
 ## Display toggles
 
 Two app-wide toggles ride alongside the palette, both classes on `<html>`:
 
 - **Scanlines & glow** (`crt-off`) — the CRT scanline + vignette + PlayerBar overlay.
-- **Reduce motion** (`reduce-motion`) — disables blinks, pulses, and transitions.
+- **Reduce motion** (`reduce-motion`) — disables blinks, pulses and transitions. Visualizer scenes stop drifting and use gentler audio response.
 
 **UI size** is a preset (100 / 115 / 130 / 150%, `UI_SCALES` in `theme.ts`) applied as Chromium page
 zoom on the main window, not a root font-size: text is sized in px and boxes in rem, so only zoom
@@ -79,6 +75,7 @@ the native caption buttons and the minimum window size.
 |---|---|---|
 | theme, scanlines, reduce-motion | `localStorage` (`tplay-theme`, `tplay-crt-off`, `tplay-reduce-motion`) | `bootDisplayPreferences()` in `main.tsx`, **before first paint** (no flash) |
 | UI size | `localStorage` `tplay-ui-scale` (the preset id) | `bootUiScale()` in `main.tsx` (main window only), **before first paint**: the preload sets the zoom synchronously, then tells main |
+| visualizer | `localStorage` `tplay-visualizer` | shared between windows, also included in backups |
 | volume, EQ, shuffle, repeat | `localStorage` `tplay-player` (zustand `persist`, partialized — transient queue/playback state is **not** saved) | player store |
 | pre-amp, mono | `localStorage` `tplay-settings` (zustand `persist`) | a PlayerBar effect feeds the audio graph |
 

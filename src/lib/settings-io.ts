@@ -10,6 +10,8 @@ import {
 import {
   getThemeId, getCrtOff, getReduceMotion, getUiScaleId, applyTheme, setCrtOff, setReduceMotion, setUiScale,
 } from './theme'
+import { useVizStore } from '@/store/visualizer'
+import { normalizeViz } from './viz-settings'
 import { usePlayerStore } from '@/store/player'
 import { useSettingsStore } from '@/store/settings'
 
@@ -24,6 +26,7 @@ export function gatherSettings(): SettingsExport {
     kind: EXPORT_KIND,
     version: EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
+    visualizer: normalizeViz(useVizStore.getState()),
     theme: getThemeId(),
     display: { scanlines: !getCrtOff(), reduceMotion: getReduceMotion(), uiScale: getUiScaleId() },
     audio: { volume: p.volume, preampDb: s.preampDb, mono: s.mono, eq: p.eq },
@@ -58,6 +61,7 @@ export function applyImportedSettings(raw: unknown): SettingsExport {
   const n = normalizeSettings(raw)
 
   // Display — through theme.ts so any open surface stays in sync. (scanlines on ⇒ crt-off false.)
+  useVizStore.getState().update(n.visualizer)
   applyTheme(n.theme)
   setCrtOff(!n.display.scanlines)
   setReduceMotion(n.display.reduceMotion)

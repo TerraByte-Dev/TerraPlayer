@@ -24,6 +24,8 @@ function VectorGridCover({ src, label = 'A:000', size = 68 }: Props) {
   // a reused instance — the PlayerBar cover gets a new src on every track change.
   const [failedSrc, setFailedSrc] = React.useState<string | null>(null)
   const showArt = !!src && failedSrc !== src
+  const id = Number(label.split(':')[1]) || 0
+  const angle = (id * 137.5) % 360
 
   return (
     <div
@@ -32,10 +34,11 @@ function VectorGridCover({ src, label = 'A:000', size = 68 }: Props) {
         height: size,
         flexShrink: 0,
         position: 'relative',
-        background: 'var(--bg-0)',
-        border: '1px solid var(--accent)',
+        background: showArt || !id ? 'var(--bg-0)' :
+          `linear-gradient(${angle}deg, rgb(var(--accent-rgb) / .7), #040a10 48%, rgb(var(--accent2-rgb) / .52))`,
+        border: '1px solid rgb(var(--ink-rgb) / 0.24)',
         borderRadius: 3,
-        boxShadow: '0 0 14px rgb(var(--accent-rgb) / 0.20), inset 0 0 14px rgb(var(--accent-rgb) / 0.13)',
+        boxShadow: '0 1px 6px #0005',
         overflow: 'hidden',
       }}
     >
@@ -90,7 +93,7 @@ function VectorGridCover({ src, label = 'A:000', size = 68 }: Props) {
           </svg>
 
           {/* Corner markers */}
-          {CORNER_MARKERS.map((pos, i) => (
+          {size >= 40 && CORNER_MARKERS.map((pos, i) => (
             <span
               key={i}
               style={{

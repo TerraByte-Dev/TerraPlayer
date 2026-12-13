@@ -1,0 +1,134 @@
+.library-view, .library-welcome {
+  background: #060a0e;
+  color: #ecf4f6;
+  container-type: inline-size;
+  min-width: 0;
+  font: 13px/1.45 Inter, sans-serif;
+}
+.library-banner {
+  display: flex;
+  position: relative;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(115deg, rgb(var(--accent-rgb) / 0.07), transparent 60%), #060a0e;
+  border-bottom: 1px solid rgb(var(--accent-rgb) / 0.16);
+  height: clamp(116px, 18vh, 164px);
+  flex-shrink: 0;
+  isolation: isolate;
+}
+.library-summary { padding: 0 22px; min-width: 0; }
+.library-summary > span {
+  font: 10px "IBM Plex Mono", monospace;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: var(--accent2);
+}
+.library-summary h1, .library-welcome h1 {
+  font: 600 32px/1.22 Inter, sans-serif;
+  letter-spacing: -1px;
+  margin: 3px 0 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.library-actions, .library-toolbar, .library-toolbar label, .library-banner button, .library-toolbar button, .scene-launch span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.library-actions button, .library-toolbar button, .scene-launch span {
+  padding: 7px 12px;
+  line-height: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  background: #0d151c;
+  border: 1px solid #f8fdff26;
+  white-space: nowrap;
+}
+.library-actions button:first-child, .player-strip .metal-key.main-play {
+  color: #03090b;
+  background: var(--accent);
+  border-color: transparent;
+  font-weight: 600;
+}
+.library-actions button:disabled { opacity: 0.5; }
+.library-actions button:enabled:hover, .library-toolbar button:hover, .scene-launch:hover span { border-color: var(--accent); filter: brightness(1.15); }
+.library-banner .scene-launch { position: relative; height: 100%; width: 49%; flex: none; overflow: hidden; }
+.scene-launch canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(to right, transparent, black 35%, black);
+  transition: transform 350ms;
+}
+.scene-launch:hover canvas { transform: scale(1.06); }
+.scene-launch span { position: absolute; bottom: 14px; right: 18px; background: #03080dd9; }
+.library-toolbar { padding: 13px 20px; justify-content: flex-end; }
+.library-toolbar button { color: #c5d2db; }
+.library-toolbar button:last-child { text-transform: capitalize; }
+.library-toolbar label { margin-right: auto; border: 1px solid #e5fdff24; padding: 7px 12px; border-radius: 6px; color: #8da2ad; width: min(350px, 80%); min-width: 0; background: #10151b; }
+.library-toolbar label:focus-within { border-color: var(--accent); }
+.library-toolbar input { min-width: 0; width: 100%; outline: none; background: transparent; color: white; font-size: 12px; }
+.library-row, .library-columns {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 40px 42px minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr) 58px;
+  padding: 0 20px;
+  gap: 4px;
+}
+.library-columns { height: 31px; padding-left: 22px; }
+.library-columns button { font-size: 10px; }
+.library-row { border-bottom: 1px solid #c4d4ff0c; }
+.library-row:hover { background: #c4e0f50a; }
+.library-row > span { padding-right: 6px; }
+.library-row > span:not(:nth-child(3)) { font: 12px Inter, sans-serif; color: #9aabb7; }
+.library-row > span:first-child, .library-row > span:nth-child(6), .library-row > span:last-child { font: 11px "IBM Plex Mono", monospace; }
+.library-row > span:last-child { padding-right: 0; }
+.library-welcome { overflow-y: auto; background: radial-gradient(ellipse at 50% 28%, rgb(var(--accent-rgb) / 0.06), transparent 55%), #060a0e; }
+.library-welcome h1 { font-size: 28px; }
+.library-welcome p { color: #a5bac5; }
+.library-welcome button { font: 13px Inter, sans-serif; letter-spacing: 0; border-radius: 6px; }
+.welcome-art { width: min(480px, 85%); mask-image: radial-gradient(ellipse, black 32%, transparent 72%); }
+.welcome-art canvas { width: 100%; }
+.library-nav .library-section { padding: 20px 15px 10px; }
+.library-section > span { font: 10px "IBM Plex Mono", monospace; }
+.library-link { min-height: 35px; }
+.library-link span[title] { font: 13px Inter, sans-serif; text-shadow: none; }
+.library-link:hover { background-color: rgb(var(--accent-rgb) / 0.08); }
+.library-nav { background: #080e12 !important; }
+.player-strip .main-play { border-radius: 50%; }
+.player-strip .main-play:hover { filter: brightness(1.14); }
+.player-strip .lcd-panel { min-width: 120px; }
+@container (max-width: 810px) {
+  .library-columns, .library-row { grid-template-columns: 38px 38px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 48px; padding-right: 12px; }
+  .library-columns > :nth-child(6), .library-row > :nth-child(6) { display: none; }
+  .library-summary h1 { font-size: 26px; }
+}
+@container (max-width: 605px) {
+  .library-columns, .library-row { grid-template-columns: 32px 34px minmax(0, 2fr) minmax(0, 1fr) 40px; padding-left: 8px; }
+  .library-columns > :nth-child(5), .library-row > :nth-child(5), .library-toolbar button span, .library-actions button span { display: none; }
+  .library-summary { padding: 0 12px; }
+  .library-banner .scene-launch { width: 41%; }
+  .scene-launch span { right: 9px; }
+  .library-toolbar { padding: 11px; }
+}
+@container (max-width: 410px) {
+  .library-columns, .library-row { grid-template-columns: 32px 34px minmax(0, 1fr) 40px; }
+  .library-columns > :nth-child(4), .library-row > :nth-child(4), .library-toolbar button:last-child { display: none; }
+  .library-toolbar label { width: 100%; }
+  .library-summary h1 { font-size: 22px; }
+}
+@media (max-width: 1010px) {
+  .player-strip { gap: 8px; padding: 0 8px; }
+  .player-strip .lcd-panel > div:nth-child(2) > span { display: none; }
+  .player-strip .lcd-panel .font-lcd { font-size: 12px; }
+  .library-nav { max-width: 178px; }
+}
+@media (max-height: 620px) {
+  .welcome-art { width: 260px; }
+  .library-nav .library-section { padding-top: 10px; }
+}
+
+/* Keep the audio elements and the library's scroll position while the stage covers them. */
+.showing-scene > :not(.viz-stage) { visibility: hidden; }

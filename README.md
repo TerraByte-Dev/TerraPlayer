@@ -32,10 +32,9 @@
 ---
 
 TerraPlayer points at folders of music you already own, indexes them into a local **SQLite** library, and plays
-them through a custom in-process stream — wrapped in a green-phosphor mainframe UI with a visualizer built for a
+them directly from disk in a green-phosphor interface with a visualizer built for a
 second monitor. It's **genuinely offline**: no account, no telemetry, no open ports, fonts bundled — a fresh
-launch makes **zero** network requests. The only thing that ever touches the internet is the optional, explicit
-music downloader, and only when you ask it to.
+launch makes **zero** network requests. The downloader and update checker go online only when you ask.
 
 ## Get started
 
@@ -61,7 +60,7 @@ else (EQ, crossfade, themes, the fullscreen visualizer) lives behind the gear ic
 - **Your library, your files** — **drag songs or a folder onto the window** (or use the picker) and a recursive scan indexes your `.mp3` / `.m4a` into SQLite. Individually dropped songs are indexed without adopting their folder, so they don't show up under Settings → Library → Folders. Tracks list in **the order you added them** by default (click any column to re-sort). Instant search, playlists, a genre / mood / custom **tag** system, and a built-in metadata + cover-art editor (procedural cover art for files without embedded art). **Rename** any playlist or tag in place (double-click it in the sidebar) and **add the selected song to a playlist** — existing or brand-new — right from the side panel. **Delete a song** from the right-click menu — it goes to the **Recycle Bin** (reversible), never silently nuked. Right-click a tag → **Swipe** to fill it while you listen: swipe right (or click **#tag**) to tag the playing song and keep listening, left to pass and jump to the next song you haven't judged — passes are remembered per tag, with a reset.
 - **A queue you can actually edit** — drag to reorder anything ahead of you, move songs between **Up Next** and **Coming Up**, and **X out** any song you don't want to hear — from the side panel or from the fullscreen visualizer's queue drawer. It leaves the queue; the file is never touched.
 - **A real audio chain** — a **10-band graphic EQ** with a dozen presets, pre-amp, true mono downmix, **crossfade between songs**, and pitch-preserved **playback speed** — all native Web Audio ([`AUDIO.md`](AUDIO.md)).
-- **A visualizer worth a second monitor** — a live spectrum in the player bar plus a **fullscreen visualizer** (a rotating frequency ring, spectrum bars, particles, shockwaves) that **recolors with your theme** and pops out to a second display ([`VISUALIZER.md`](VISUALIZER.md)).
+- **A visualizer for your second monitor** — open it from the library or player bar. Choose Eclipse, Silk, Ridge or Spectrum, or let an offline classifier match a scene to the sound. Adjust motion, sensitivity and color live. Eco mode caps rendering at 30 fps ([`VISUALIZER.md`](VISUALIZER.md)).
 - **100% offline & private** — no account, no telemetry, no listening sockets; fonts are vendored locally. Your data is a local SQLite database that never leaves your machine.
 - **Optional in-app downloader** — paste `Artist - Track` (or a URL) and pull new songs straight into your library, preferring the original/explicit master. Wraps `yt-dlp`, previews each match, and lets you swap the exact version before downloading. New grabs land in a **Downloaded** playlist, and the downloader **docks to the side** so it keeps running in the background while you keep browsing. The *only* networked feature — opt-in; see [`DOWNLOADER.md`](DOWNLOADER.md).
 - **It's hiding more than music** — poke around and you'll turn up a little dock of tools… and an **arcade** that floats over the app while your library keeps playing, with a spectrum glowing under the game in fullscreen. Half the fun is finding them. _(Spoilers in [`TOOLS.md`](TOOLS.md), if you really must.)_
@@ -93,60 +92,36 @@ and moves — they're bound to the file's content, not its path.
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/assets/screenshots/visualizer.png" alt="Fullscreen visualizer — a glowing magenta spectrum over a black CRT field" width="100%" />
-</p>
-<p align="center">
-  <sub><b>The fullscreen visualizer</b> — the hero. It reacts to the music, pops out to a second display, and <b>recolors with your theme</b>.</sub>
-</p>
+![Eclipse and its live scene, color, response and layer controls](docs/assets/screenshots/eclipse.png)
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/assets/screenshots/visualizer-ring.png" alt="The radial ring visualizer in an ice-blue theme with the live VISUALS controls open" /><br/>
-      <sub><b>The radial ring</b> — rotating frequency spokes, with the live controls (bars, ring, rotation, particles, glow…).</sub>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/assets/screenshots/visualizer-crimson.png" alt="The spectrum-bar visualizer in a crimson theme" /><br/>
-      <sub><b>Same visualizer, your theme</b> — the colors follow the active app theme, live.</sub>
-    </td>
-  </tr>
-</table>
+**Eclipse playing Night Circuit.** Press **V** to adjust the visuals while listening.
+Switch scenes with **1–4**, or turn on **Match scene to music** for an automatic choice.
+[See how each scene responds](VISUALIZER.md).
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/assets/screenshots/library.png" alt="Library view — the terminal-styled track list with the player bar and queue" /><br/>
-      <sub><b>Library</b> — your folders indexed into a searchable track list, with playlists, tags &amp; a live queue.</sub>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/assets/screenshots/themes.png" alt="The theme picker showing the recolor swatches" /><br/>
-      <sub><b>Themes</b> — 12 phosphor recolors that restyle the entire interface instantly.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/assets/screenshots/downloader.png" alt="The in-app music downloader console" /><br/>
-      <sub><b>Downloader</b> — pull new songs into your library, preview &amp; pick the version (opt-in, needs Python).</sub>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/assets/screenshots/library-slate.png" alt="The library in the Slate theme, showing the whole UI recolored" /><br/>
-      <sub><b>The whole UI recolors</b> — here the library in the <i>Slate</i> theme.</sub>
-    </td>
-  </tr>
-</table>
+![Library with cover art, search, quick actions and a scene preview](docs/assets/screenshots/library-scenes.png)
+
+**The library with sample tracks.** Search by track, artist or album, play the results
+and open the visualizer from the banner. Select a track to edit its metadata and tags.
+
+<details>
+<summary>Theme and downloader screenshots from the previous version</summary>
+
+![Theme picker](docs/assets/screenshots/themes.png)
+![Optional music downloader](docs/assets/screenshots/downloader.png)
+
+</details>
 
 ## Architecture
 
 Electron **main** ↔ **preload** (`contextBridge` → `window.hub`) ↔ a React **renderer**. The library is a local
-SQLite database (`better-sqlite3`, stored under `%APPDATA%/TerraPlayer`), and local files are served to the
-`<audio>` element through a custom in-process **`hub://`** stream protocol that honors range requests, so
-seeking is instant. A few orientation points:
+SQLite database (`better-sqlite3`, stored under `%APPDATA%/TerraPlayer`), and the installed player streams indexed
+MP3 and M4A files directly from Windows drives. Development and non-drive paths use the in-process
+**`hub://`** protocol with support for range requests.
 
 - `electron/main.ts` — IPC handlers, the popout-visualizer window + the electron-updater wiring.
 - `electron/ipc/*` — `library` (scan → SQLite), `stream` (the `hub://` protocol), `metadata`, `downloader` + `ytauth`.
 - `src/store/*` — zustand stores (player, library, settings, visualizer, …).
-- `src/lib/*` — the Web Audio graph (`audio.ts`), pure audio math (`audio-math.ts`), the theme system (`theme.ts`), the visualizer palette (`viz-palette.ts`).
+- `src/lib/*` — the Web Audio graph (`audio.ts`), pure audio math (`audio-math.ts`), the theme system (`theme.ts`), audio analysis (`viz-audio.ts`) and scene rendering (`viz-draw.ts`).
 - `src/components/*` — the UI; `settings/*` is modular and `tools/*` is the utilities dock.
 
 Deeper notes: [`AUDIO.md`](AUDIO.md) (the audio chain), [`VISUALIZER.md`](VISUALIZER.md) (the visualizer),

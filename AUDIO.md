@@ -18,9 +18,22 @@ deck B (<audio>→source→gainB) ┘
 - `mono` — optional true L+R downmix.
 - `analyser` — the single edge into `destination`; it also feeds the visualizer,
   so the spectrum reflects whatever you hear (including both tracks mid-crossfade).
+  Its 2,048-point FFT feeds the mini spectrum and the [fullscreen scenes](VISUALIZER.md).
 
 Pure, unit-tested math (band tables, presets, migration, clamps, fade timing)
 lives in `src/lib/audio-math.ts`.
+
+## Local playback in Electron
+
+The audio graph starts on first use. For indexed MP3 and M4A files on a Windows drive, the
+installed player passes an escaped file URL to the decks and timer. Chromium handles seeking
+and buffering directly. The player unloads the outgoing deck after a skip or completed crossfade.
+
+Development and non-drive paths use `hub://localhost/track/<id>`. The main process resolves
+the ID through the library and limits the streaming adapter to one queued chunk. Both decks
+use `crossOrigin="anonymous"`. The fallback protocol returns the matching renderer origin
+on full and partial audio responses so the analyser receives samples. Check the spectrum
+after seeking as well as checking the playhead.
 
 ## Equalizer (Settings → Audio)
 

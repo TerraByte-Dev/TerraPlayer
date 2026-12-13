@@ -1,7 +1,8 @@
 import { protocol } from 'electron'
 import { createReadStream, statSync } from 'fs'
 import { Readable } from 'stream'
-import { contentTypeFor, parseRange, cacheControlFor } from './stream-core'
+import { getTrackPath } from './library'
+import { audioOrigin, streamTrackId, contentTypeFor, parseRange, cacheControlFor } from './stream-core'
 
 export function registerHubProtocol(): void {
   protocol.registerSchemesAsPrivileged([
@@ -12,7 +13,8 @@ export function registerHubProtocol(): void {
         supportFetchAPI: true,
         stream: true,
         bypassCSP: true,
-        corsEnabled: false,
+        corsEnabled: true,
+        standard: true,
       },
     },
   ])
@@ -22,24 +24,34 @@ export function registerHubProtocol(): void {
 // unit-tested). This module wires them into protocol.handle.
 
 function streamToWeb(stream: Readable): ReadableStream<Uint8Array> {
-  return Readable.toWeb(stream) as ReadableStream<Uint8Array>
+  // The default adapter can treat the Node byte watermark as a count of chunks,
+  // eagerly buffering whole tracks. Queue at most one chunk ahead of Chromium.
+  return Readable.toWeb(stream, { strategy: { highWaterMark: 1 } }) as ReadableStream<Uint8Array>
 }
 
 // Call after app is ready
 export function handleHubProtocol(): void {
   protocol.handle('hub', (request) => {
-    // hub://localhost/<encoded-absolute-windows-path>
-    const encoded = request.url.slice('hub://localhost/'.length)
-    const filePath = decodeURIComponent(encoded)
-
+    const prefix = 'hub://localhost/'
+    if (!request.url.startsWith(prefix)) return new Response(null, { status: 404 })
+    const route = request.url.slice(prefix.length)
+    const id = streamTrackId(route)
     try {
+      const filePath = id === null ? decodeURIComponent(route) : getTrackPath(id)
+      if (!filePath) return new Response(null, { status: 404 })
+      const contentType = contentTypeFor(filePath)
+      if (id === null && !contentType.startsWith('image/')) return new Response(null, { status: 404 })
+
+      // Chromium requires a CORS-mode media request for MediaElementAudioSource.
+      // Only indexed songs receive the response header, for both full and range reads.
+      const origin = id !== null ? audioOrigin(request.headers.get('origin'), process.env.ELECTRON_RENDERER_URL) : null
+      const cors: Record<string, string> = origin ? { 'Access-Control-Allow-Origin': origin } : {}
       const stat = statSync(filePath)
       if (!stat.isFile()) {
         return new Response('Not found', { status: 404 })
       }
 
       const size = stat.size
-      const contentType = contentTypeFor(filePath)
       // Immutable caching for content-addressed cover images so a virtualized
       // scroll doesn't re-statSync/re-stream every cover; null (no header) for
       // audio so range/seek behavior is unchanged.
@@ -62,6 +74,7 @@ export function handleHubProtocol(): void {
         const stream = createReadStream(filePath, { start, end })
 
         const headers: Record<string, string> = {
+          ...cors,
           'Accept-Ranges': 'bytes',
           'Content-Type': contentType,
           'Content-Length': String(contentLength),
@@ -72,6 +85,7 @@ export function handleHubProtocol(): void {
       }
 
       const headers: Record<string, string> = {
+        ...cors,
         'Accept-Ranges': 'bytes',
         'Content-Type': contentType,
         'Content-Length': String(size),

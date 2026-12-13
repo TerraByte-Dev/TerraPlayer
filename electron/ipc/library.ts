@@ -1,5 +1,6 @@
 import { readdirSync, statSync, type Dirent } from 'fs'
 import { join, basename, dirname, extname } from 'path'
+import { pathToFileURL } from 'url'
 import type Database from 'better-sqlite3'
 import { getDb, dbAll, dbGet, dbRun, saveCoverFile, migrateCoversToDisk, fingerprint } from './db'
 import { readMeta } from './metadata'
@@ -56,8 +57,10 @@ export interface ScanSummary {
 }
 
 function coverUrlFromPath(coverPath: unknown): string | null {
-  if (!coverPath) return null
-  return `hub://localhost/${encodeURIComponent(coverPath as string)}`
+  if (typeof coverPath !== 'string' || !coverPath) return null
+  // Content-addressed cached artwork can use Chromium's file loader directly.
+  if (!process.env.ELECTRON_RENDERER_URL && /^[a-z]:[\\/]/i.test(coverPath)) return pathToFileURL(coverPath).href
+  return `hub://localhost/${encodeURIComponent(coverPath)}`
 }
 
 function rowToTrack(r: Record<string, unknown>, roots: readonly string[]): TrackRow {
@@ -380,7 +383,7 @@ async function walkDir(
   }
 }
 
-type ScanResult = { playlists: PlaylistSummary[]; tracks: TrackRow[]; summary: ScanSummary }
+type ScanResult = { totalBytes: number; playlists: PlaylistSummary[]; tracks: TrackRow[]; summary: ScanSummary }
 
 /**
  * Scans run one at a time.
@@ -414,6 +417,7 @@ async function runScan(): Promise<ScanResult> {
 
   const summary: ScanSummary = { folders: folders.length, scanned: 0, errors: [] }
 
+  let totalBytes = 0
   // Manual BEGIN/COMMIT because db.transaction() doesn't support async callbacks
   db.exec('BEGIN')
   try {
@@ -443,15 +447,25 @@ async function runScan(): Promise<ScanResult> {
       return there
     }
 
-    const allPaths = dbAll<{ path: string }>(db, 'SELECT path FROM tracks', [])
-    const purge = db.prepare('DELETE FROM tracks WHERE path = ?')
-    for (const { path } of allPaths) {
-      try { statSync(path) } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'ENOENT' && parentIsThere(path)) {
-          purge.run(path)
-        }
+    // Walk one row at a time. Account for disk usage here instead of materializing
+    // the paths and stat-ing every file again in a second IPC call. Only issue
+    // deletes after the read statement is exhausted.
+    const paths = db.prepare<[], { path: string }>('SELECT path FROM tracks')
+    const missing: string[] = []
+    for (const { path } of paths.iterate()) {
+      try {
+        // An unplugged drive can account for thousands of paths. Avoid building
+        // an exception per song, but require a confirmed ENOENT before purging.
+        const stat = statSync(path, { throwIfNoEntry: false })
+        if (stat) totalBytes += stat.size
+        else if (parentIsThere(path)) totalBytes += statSync(path).size
+      } catch (e) {
+        // Permission errors and transient device failures are not evidence of deletion.
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT' && parentIsThere(path)) missing.push(path)
       }
     }
+    const purge = db.prepare('DELETE FROM tracks WHERE path = ?')
+    for (const path of missing) purge.run(path)
 
     // Import-once seeding: each folder seeds its playlists exactly once — when
     // seeded_at IS NULL (freshly added, or removed+re-added). Already-seeded
@@ -475,14 +489,13 @@ async function runScan(): Promise<ScanResult> {
   // stable "added" ordering available — added_at is 1-second granularity, so a
   // bulk import lands hundreds of rows on the same value.
   const roots = folders.map((f) => f.path)
-  const tracks = dbAll(
-    db,
-    'SELECT id, path, playlist, title, artist, album, duration, cover_path, mtime FROM tracks ORDER BY id',
-    []
-  ).map((r) => rowToTrack(r, roots))
+  const rows = db.prepare<[], Record<string, unknown>>(
+    'SELECT id, path, playlist, title, artist, album, duration, cover_path, mtime FROM tracks ORDER BY id'
+  )
+  const tracks = Array.from(rows.iterate(), row => rowToTrack(row, roots))
   const playlists = listPlaylists()
 
-  return { playlists, tracks, summary }
+  return { playlists, tracks, summary, totalBytes }
 }
 
 export interface AddPathsResult {
@@ -886,14 +899,4 @@ export function getTracksForTag(tagId: number): TrackRow[] {
   )
   const roots = folderPaths()
   return rows.map((r) => rowToTrack(r, roots))
-}
-
-export function getDriveStats(): { totalBytes: number } {
-  const db = getDb()
-  const paths = dbAll<{ path: string }>(db, 'SELECT path FROM tracks', [])
-  let totalBytes = 0
-  for (const { path } of paths) {
-    try { totalBytes += statSync(path).size } catch { /* file missing */ }
-  }
-  return { totalBytes }
 }

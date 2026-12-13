@@ -1,5 +1,7 @@
+import { ScenePreview } from './SceneCanvas'
+import { useVizStore } from '@/store/visualizer'
 import React, { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from 'react'
-import { ChevronUp, ChevronDown, Play, Pause, FolderPlus, Music, X, AlertCircle, ListPlus, ListEnd, FolderOpen, Tag, ListMusic, ListX, Trash2 } from 'lucide-react'
+import { Pencil, Search, Maximize2, ArrowUp, ArrowDown, ChevronUp, ChevronDown, Play, Pause, FolderPlus, Music, X, AlertCircle, ListPlus, ListEnd, FolderOpen, Tag, ListMusic, ListX, Trash2 } from 'lucide-react'
 import { useLibraryStore } from '@/store/library'
 import { usePlayerStore } from '@/store/player'
 import { useContextMenuStore } from '@/store/contextMenu'
@@ -11,7 +13,7 @@ import VectorGridCover from './VectorGridCover'
 // total and stable record of the order songs entered the library.
 type SortKey = 'added' | 'title' | 'artist' | 'album' | 'duration' | 'playlist'
 
-const ROW_HEIGHT = 30 // py-[3px] (6px) + 24px cover = 30px per row
+const ROW_HEIGHT = 42
 const OVERSCAN = 8   // rows rendered outside viewport for smooth scrolling
 
 const SORT_KEYS: SortKey[] = ['added', 'title', 'artist', 'album', 'duration', 'playlist']
@@ -41,7 +43,7 @@ export default function TrackList() {
   const {
     sidebarView, visibleTracks, selectTrack, selectedTrackId,
     loading, folders, addFolder, addFolderByPath, error, lastSummary, clearError,
-    openPanel, playlists, loadPlaylists, revealTrackId, clearReveal,
+    openPanel, rightPanelOpen, panelMode, playlists, loadPlaylists, revealTrackId, clearReveal,
     tracks: storeTracks, tagEpoch,
   } = useLibraryStore()
   // Narrow selectors instead of a selector-less usePlayerStore() — the latter
@@ -54,6 +56,8 @@ export default function TrackList() {
   const setPlaying = usePlayerStore((s) => s.setPlaying)
   const addToUpNext = usePlayerStore((s) => s.addToUpNext)
   const playNext = usePlayerStore((s) => s.playNext)
+  const scene = useVizStore(s => s.scene)
+  const color = useVizStore(s => s.color)
   const currentId = usePlayerStore((s) => s.currentTrack()?.id ?? null)
   const { openMenu } = useContextMenuStore()
 
@@ -118,7 +122,9 @@ export default function TrackList() {
   // Sorted + filtered — memoized to avoid recomputing on every player tick
   const filtered = useMemo(() => {
     const base: Track[] = sidebarView.kind === 'all' ? visibleTracks() : asyncTracks
-    const sorted = [...base].sort((a, b) => {
+    // The library scan already returns ascending IDs and in-place metadata edits
+    // preserve that order. Keep a shared reference for the common unfiltered view.
+    const sorted = sidebarView.kind === 'all' && sortKey === 'added' && sortAsc ? base : [...base].sort((a, b) => {
       if (sortKey === 'added') {
         return sortAsc ? a.id - b.id : b.id - a.id
       }
@@ -132,7 +138,7 @@ export default function TrackList() {
       return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av)
     })
     if (!searchQuery.trim()) return sorted
-    const q = searchQuery.toLowerCase()
+    const q = searchQuery.trim().toLowerCase()
     return sorted.filter((t) =>
       (t.title || '').toLowerCase().includes(q) ||
       (t.artist || '').toLowerCase().includes(q) ||
@@ -147,9 +153,7 @@ export default function TrackList() {
   // it, which is what "position in line" should do.
   const addOrder = useMemo(() => {
     const order = new Map<number, number>()
-    ;[...storeTracks]
-      .sort((a, b) => a.id - b.id)
-      .forEach((t, i) => order.set(t.id, i + 1))
+    storeTracks.forEach((t, i) => order.set(t.id, i + 1))
     return order
   }, [storeTracks])
 
@@ -205,7 +209,7 @@ export default function TrackList() {
 
   const viewTitle =
     sidebarView.kind === 'all'
-      ? 'all tracks'
+      ? 'All tracks'
       : sidebarView.kind === 'playlist'
       ? sidebarView.name
       : sidebarView.tagName
@@ -319,18 +323,11 @@ export default function TrackList() {
   // library behind the "add a folder" screen.
   if (folders.length === 0 && storeTracks.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-4 px-8 text-center track-scan">
-        <div
-          className="w-14 h-14 flex items-center justify-center"
-          style={{ border: '1px solid rgb(var(--accent-rgb) / 0.25)', background: 'rgb(var(--accent-rgb) / 0.04)' }}
-        >
-          <Music size={22} style={{ color: 'rgb(var(--accent-rgb) / 0.40)' }} />
-        </div>
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 px-8 text-center library-welcome">
+        <div className="welcome-art"><ScenePreview scene={scene} color={color} large /></div>
         <div>
-          <p className="font-term text-[14px]" style={{ color: 'var(--ink)' }}>no music yet</p>
-          <p className="font-term text-[13px] mt-1" style={{ color: 'rgb(var(--ink-rgb) / 0.55)' }}>
-            drag songs or a folder anywhere on this window
-          </p>
+          <h1>Your music, offline.</h1>
+          <p>Drop songs or a folder anywhere to start your library.</p>
         </div>
         <div className="flex flex-col items-center gap-2 w-full max-w-[220px]">
           <button
@@ -339,7 +336,7 @@ export default function TrackList() {
             style={{ border: '1px solid var(--accent)', color: 'var(--accent)', background: 'rgb(var(--accent-rgb) / 0.08)' }}
           >
             <FolderPlus size={14} />
-            choose folder...
+            Choose folder
           </button>
           {musicSuggestion?.exists && (
             <button
@@ -353,7 +350,7 @@ export default function TrackList() {
               }}
             >
               <Music size={14} />
-              use my Music folder
+              Use my Music folder
             </button>
           )}
         </div>
@@ -365,7 +362,7 @@ export default function TrackList() {
   }
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden track-scan">
+    <div className="flex-1 flex flex-col overflow-hidden library-view">
       {error && (
         <div className="flex items-start gap-2 px-4 py-2.5 text-[12px]"
           style={{
@@ -418,53 +415,47 @@ export default function TrackList() {
         </div>
       )}
 
-      {/* View header */}
-      <div
-        className="px-[18px] py-[12px] flex items-end justify-between"
-        style={{ borderBottom: '1px solid rgb(var(--accent-rgb) / 0.18)' }}
-      >
-        <div className="min-w-0">
-          <div className="font-term text-[11px]" style={{ color: 'var(--accent2)' }}>
-            library /
-          </div>
-          <div className="font-lcd text-[20px] tracking-[2px] phosphor-glow leading-none overflow-clip [overflow-clip-margin:12px] text-ellipsis whitespace-nowrap" style={{ color: 'var(--accent)' }} title={viewTitle}>
-            {viewTitle}
-          </div>
-          <div className="font-term text-[11px] mt-1" style={{ color: 'var(--accent-deep)' }}>
-            · {filtered.length} entries · sorted={sortKey} {sortAsc ? 'asc' : 'desc'}
+      <header className="library-banner">
+        <div className="library-summary">
+          <span>{sidebarView.kind === 'all' ? 'Library' : sidebarView.kind} / {filtered.length} {filtered.length === 1 ? 'track' : 'tracks'}</span>
+          <h1 title={viewTitle}>{viewTitle}</h1>
+          <div className="library-actions">
+            <button disabled={!filtered.length} onClick={() => handleRowDoubleClick(filtered[0])}>
+              <Play size={13} fill="currentColor" /> {searchQuery ? 'Play results' : 'Play all'}
+            </button>
+            <button onClick={addFolder} title="Add folder"><FolderPlus size={15} /><span>Add folder</span></button>
           </div>
         </div>
-
-        {/* Search */}
-        <div
-          className="flex items-center px-[10px] py-[4px] ml-4 flex-shrink-0"
-          style={{
-            background: '#000',
-            border: '1px solid var(--accent)',
-            boxShadow: '0 0 8px rgb(var(--accent-rgb) / 0.20), inset 0 0 8px rgb(var(--accent-rgb) / 0.05)',
-          }}
-        >
-          <span className="font-term text-[14px] mr-1" style={{ color: 'var(--accent2)' }}>?</span>
-          <span className="font-term text-[14px] mr-1" style={{ color: 'rgb(var(--ink-rgb) / 0.30)' }}>grep</span>
-          <input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="font-term text-[14px] bg-transparent outline-none w-28"
-            style={{ color: 'var(--accent)' }}
-            placeholder=""
-          />
-          {!searchQuery && (
-            <span className="font-term text-[14px] term-caret" style={{ color: 'var(--accent)' }}>█</span>
-          )}
-        </div>
+        <button className="scene-launch" title="Open fullscreen visualizer" onClick={async () => {
+          await window.hub.setMainFullscreen(true)
+          usePlayerStore.getState().setVizFullscreen(true)
+        }}>
+          <ScenePreview scene={scene} color={color} large />
+          <span><Maximize2 size={13} /> Visualizer</span>
+        </button>
+      </header>
+      <div className="library-toolbar">
+        <label>
+          <Search size={15} />
+          <input type="search" placeholder="Search tracks, artists, albums" aria-label="Search tracks, artists, albums"
+            value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+        </label>
+        {selectedTrackId !== null && !(rightPanelOpen && panelMode === 'metadata') && (
+          <button title="Edit metadata & tags" aria-label="Edit metadata & tags" onClick={() => openPanel('metadata')}>
+            <Pencil size={13} /><span>Edit track</span>
+          </button>
+        )}
+        <button title="Reverse sort order" onClick={() => handleSort(sortKey)}>
+          <span>{sortKey === 'added' ? 'Order added' : sortKey === 'playlist' ? 'Path' : sortKey}</span>
+          {sortAsc ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+        </button>
       </div>
 
       {/* Column headers */}
       <div
-        className="grid px-[10px] py-[4px] select-none flex-shrink-0"
+        className="library-columns select-none flex-shrink-0"
         style={{
-          gridTemplateColumns: '40px 36px 1fr 1fr 1fr 110px 60px',
-          background: 'rgb(var(--accent-rgb) / 0.05)',
+          background: 'rgb(var(--accent-rgb) / 0.03)',
           borderBottom: '1px solid rgb(var(--accent-rgb) / 0.18)',
         }}
       >
@@ -529,9 +520,9 @@ export default function TrackList() {
               onClick={() => handleRowClick(track)}
               onDoubleClick={() => handleRowDoubleClick(track)}
               onContextMenu={(e) => handleContextMenu(e, track)}
-              className="grid px-[10px] py-[3px] items-center cursor-pointer select-none transition-colors group"
+              className="library-row cursor-pointer select-none transition-colors group"
               style={{
-                gridTemplateColumns: '40px 36px 1fr 1fr 1fr 110px 60px',
+                height: ROW_HEIGHT,
                 borderLeft: isSelected || isCurrentTrack ? '2px solid var(--accent)' : '2px solid transparent',
                 background: isSelected
                   ? 'rgb(var(--accent-rgb) / 0.15)'
@@ -541,13 +532,13 @@ export default function TrackList() {
               }}
             >
               {/* ID / play indicator */}
-              <span className="font-term text-[12px]" style={{ color: 'rgb(var(--ink-rgb) / 0.30)' }}>
+              <span style={{ color: isCurrentTrack ? 'var(--accent)' : undefined }}>
                 {isCurrentTrack ? '▶' : String(slot).padStart(4, '0')}
               </span>
 
               {/* Cover */}
-              <div className="relative cursor-pointer" onClick={(e) => handleCoverClick(e, track)}>
-                <VectorGridCover src={track.coverUrl} label={`A:${String(slot).padStart(3, '0')}`} size={24} />
+              <div className="relative cursor-pointer w-[30px]" onClick={(e) => handleCoverClick(e, track)}>
+                <VectorGridCover src={track.coverUrl} label={`A:${String(track.id).padStart(3, '0')}`} size={30} />
                 <div
                   className={`absolute inset-0 flex items-center justify-center transition-opacity ${
                     isCurrentTrack ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
@@ -563,32 +554,32 @@ export default function TrackList() {
 
               {/* Title */}
               <span
-                className={`font-term text-[14px] truncate px-2 ${isCurrentTrack ? 'phosphor-glow' : ''}`}
-                style={{ color: isCurrentTrack ? 'var(--accent)' : 'var(--ink)' }}
+                className="truncate"
+                style={{ color: isCurrentTrack ? 'var(--accent)' : '#e5eeef' }}
                 title={track.title || undefined}
               >
-                {isCurrentTrack ? `▶ ${track.title || '—'}` : (track.title || '—')}
+                {track.title || '—'}
               </span>
 
               {/* Artist */}
-              <span className="font-term text-[14px] truncate" style={{ color: 'rgb(var(--ink-rgb) / 0.55)' }} title={track.artist || undefined}>
+              <span className="truncate" title={track.artist || undefined}>
                 {track.artist || '—'}
               </span>
 
               {/* Album */}
-              <span className="font-term text-[14px] truncate" style={{ color: 'rgb(var(--ink-rgb) / 0.55)' }} title={track.album || undefined}>
+              <span className="truncate" title={track.album || undefined}>
                 {track.album || '—'}
               </span>
 
               {/* Path */}
-              <span className="font-term text-[12px] truncate" style={{ color: 'rgb(var(--ink-rgb) / 0.30)' }} title={`./${track.playlist || ''}`}>
+              <span className="truncate" title={`./${track.playlist || ''}`}>
                 ./{track.playlist || ''}
               </span>
 
               {/* Duration */}
               <span
                 className="font-term text-[12px] text-right tabular-nums"
-                style={{ color: isCurrentTrack ? 'var(--accent)' : 'rgb(var(--ink-rgb) / 0.55)' }}
+                style={{ color: isCurrentTrack ? 'var(--accent)' : undefined }}
               >
                 {fmtDuration(track.duration)}
               </span>
@@ -598,17 +589,6 @@ export default function TrackList() {
 
         {/* Bottom spacer */}
         {bottomPad > 0 && <div style={{ height: bottomPad }} />}
-
-        {/* Trailing prompt (All Tracks view only) */}
-        {sidebarView.kind === 'all' && filtered.length > 0 && (
-          <div className="px-[10px] py-[8px] font-term text-[13px] select-none">
-            <span style={{ color: 'var(--accent2)' }}>tracks@mainframe</span>
-            <span style={{ color: 'var(--ink)' }}>:</span>
-            <span style={{ color: '#FFB000' }}>~/library</span>
-            <span style={{ color: 'var(--ink)' }}>$ </span>
-            <span className="term-caret" style={{ color: 'var(--accent)' }}>█</span>
-          </div>
-        )}
       </div>
     </div>
   )

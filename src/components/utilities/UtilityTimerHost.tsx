@@ -68,7 +68,7 @@ export default function UtilityTimerHost({ onOpenTimer }: { onOpenTimer: () => v
     if (!audio || !track) return
     if (alarmStartedRef.current) return
     alarmStartedRef.current = true
-    audio.src = trackUrl(track.path)
+    audio.src = trackUrl(track)
     audio.loop = true
     audio.volume = volume
     audio.play().catch(() => {})

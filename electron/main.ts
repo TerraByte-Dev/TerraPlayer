@@ -33,19 +33,27 @@ import {
   removeTrackFromLibrary,
   getTrackPath,
   deleteTrackRow,
-  getDriveStats,
 } from './ipc/library'
 import { isPathUnderAnyFolder } from './ipc/downloader-core'
 import { writeTags } from './ipc/metadata'
 import * as downloader from './ipc/downloader'
 import * as ytauth from './ipc/ytauth'
 import type { DownloadRow } from './ipc/downloader-core'
-import { autoUpdater } from 'electron-updater'
 
+// On Windows, accelerated Canvas paths accumulated hundreds of MB of driver caches
+// across scene changes. Keep the raster budget tied to the canvas size instead.
+if (process.platform === 'win32') {
+  app.disableHardwareAcceleration()
+  app.commandLine.appendSwitch('enable-low-end-device-mode')
+  app.commandLine.appendSwitch('num-raster-threads', '1')
+  // Prefer smaller young-generation allocations without setting a hard heap limit.
+  app.commandLine.appendSwitch('js-flags', '--optimize-for-size --max-semi-space-size=1')
+}
 registerHubProtocol()
 
 let mainWindow: BrowserWindow | null = null
 let vizWindow: BrowserWindow | null = null
+let pendingDisplay: Electron.Rectangle | null = null
 
 // Last theme glyph color + UI size factor, so every titlebar-overlay update sends the full options.
 let overlaySymbolColor = '#00FF88'
@@ -73,8 +81,52 @@ function createWindow(): void {
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    if (url === new URL('visualizer.html', mainWindow!.webContents.getURL()).href) {
+      const bounds = pendingDisplay
+      pendingDisplay = null
+      if (!bounds || (vizWindow && !vizWindow.isDestroyed())) return { action: 'deny' }
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          ...bounds,
+          fullscreen: true,
+          frame: false,
+          backgroundColor: '#020408',
+          webPreferences: {
+            preload: join(__dirname, '../preload/preload.js'),
+            sandbox: false,
+            contextIsolation: true,
+            nodeIntegration: false,
+          },
+        },
+      }
+    }
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url)
     return { action: 'deny' }
+  })
+  mainWindow.webContents.on('did-create-window', (win, details) => {
+    vizWindow = win
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    // Same pin as the main window. This one matters more: the popout is frameless
+    // and fullscreen, so a song dropped on it would swap the visualizer for
+    // Chromium's file viewer with no titlebar and no way back.
+    const vizContents = win.webContents
+    vizContents.on('will-navigate', (e, url) => {
+      // The first navigation can precede getURL() reflecting the approved document.
+      if (url !== details.url) e.preventDefault()
+    })
+
+    // Once the popout has loaded (and registered its theme listener), ask the main renderer to push the
+    // current theme so it recolors immediately even when opened mid-session.
+    win.webContents.once('did-finish-load', () => {
+      if (!mainWindow?.isDestroyed()) mainWindow?.webContents.send('viz:request-theme')
+    })
+
+    win.on('closed', () => {
+      if (vizWindow !== win) return
+      vizWindow = null
+      if (!mainWindow?.isDestroyed()) mainWindow?.webContents.send('viz:popout-closed')
+    })
   })
 
   // A file dropped anywhere the renderer doesn't preventDefault makes Chromium
@@ -107,33 +159,41 @@ app.whenReady().then(() => {
   handleHubProtocol()
 
   // Auto-updater
-  autoUpdater.autoDownload = false
-  autoUpdater.autoInstallOnAppQuit = false
-  autoUpdater.on('update-available', (info) =>
-    mainWindow?.webContents.send('updater:available', { version: info.version })
-  )
-  autoUpdater.on('update-not-available', () =>
-    mainWindow?.webContents.send('updater:not-available')
-  )
-  autoUpdater.on('download-progress', (p) =>
-    mainWindow?.webContents.send('updater:progress', { percent: Math.floor(p.percent) })
-  )
-  autoUpdater.on('update-downloaded', () =>
-    mainWindow?.webContents.send('updater:downloaded')
-  )
-  autoUpdater.on('error', (err) =>
-    mainWindow?.webContents.send('updater:error', { message: err.message })
-  )
+  // The updater loads a separate dependency tree. Leave it out of offline sessions.
+  let updater: import('electron-updater').AppUpdater | undefined
+  function getUpdater() {
+    if (updater) return updater
+    const { autoUpdater } = require('electron-updater') as typeof import('electron-updater')
+    autoUpdater.autoDownload = false
+    autoUpdater.autoInstallOnAppQuit = false
+    autoUpdater.on('update-available', (info) =>
+      mainWindow?.webContents.send('updater:available', { version: info.version })
+    )
+    autoUpdater.on('update-not-available', () =>
+      mainWindow?.webContents.send('updater:not-available')
+    )
+    autoUpdater.on('download-progress', (p) =>
+      mainWindow?.webContents.send('updater:progress', { percent: Math.floor(p.percent) })
+    )
+    autoUpdater.on('update-downloaded', () =>
+      mainWindow?.webContents.send('updater:downloaded')
+    )
+    autoUpdater.on('error', (err) =>
+      mainWindow?.webContents.send('updater:error', { message: err.message })
+    )
+    updater = autoUpdater
+    return updater
+  }
   ipcMain.handle('updater:get-version', () => app.getVersion())
   ipcMain.handle('updater:check', async () => {
     if (!app.isPackaged) return { available: false, devMode: true }
-    try { await autoUpdater.checkForUpdates() } catch (e) {
+    try { await getUpdater().checkForUpdates() } catch (e) {
       mainWindow?.webContents.send('updater:error', { message: (e as Error).message })
     }
     return { available: false }
   })
-  ipcMain.handle('updater:download', () => autoUpdater.downloadUpdate())
-  ipcMain.handle('updater:install', () => { autoUpdater.quitAndInstall() })
+  ipcMain.handle('updater:download', () => getUpdater().downloadUpdate())
+  ipcMain.handle('updater:install', () => { getUpdater().quitAndInstall() })
 
   // Library
   ipcMain.handle('lib:scan', () => scanLibrary())
@@ -176,7 +236,6 @@ app.whenReady().then(() => {
     try { statSync(path); exists = true } catch { /* noop */ }
     return { path, exists }
   })
-  ipcMain.handle('lib:getDriveStats', () => getDriveStats())
   ipcMain.handle('lib:isPathInLibrary', (_, path: string) =>
     isPathUnderAnyFolder(path, listLibraryFolders().map((f) => f.path))
   )
@@ -320,56 +379,14 @@ app.whenReady().then(() => {
     mainWindow.setFullScreen(fullscreen)
   })
 
-  // Open popout visualizer on a chosen display
-  ipcMain.handle('viz:popout', async (_, displayId: number) => {
-    if (vizWindow && !vizWindow.isDestroyed()) {
-      vizWindow.close()
-      vizWindow = null
-      return
-    }
+  // Authorize one same-origin child on the chosen display. Chromium can share the
+  // existing renderer, JS engine and code cache while keeping separate documents.
+  ipcMain.handle('viz:popout', (event, displayId: number) => {
+    if (event.sender !== mainWindow?.webContents || (vizWindow && !vizWindow.isDestroyed())) return false
     const displays = screen.getAllDisplays()
-    const display = displays.find((d) => d.id === displayId) ?? displays[0]
-
-    vizWindow = new BrowserWindow({
-      x: display.bounds.x,
-      y: display.bounds.y,
-      width: display.bounds.width,
-      height: display.bounds.height,
-      fullscreen: true,
-      frame: false,
-      backgroundColor: '#061224',
-      webPreferences: {
-        preload: join(__dirname, '../preload/preload.js'),
-        sandbox: false,
-        contextIsolation: true,
-        nodeIntegration: false,
-      },
-    })
-
-    // Same pin as the main window. This one matters more: the popout is frameless
-    // and fullscreen, so a song dropped on it would swap the visualizer for
-    // Chromium's file viewer with no titlebar and no way back.
-    const vizContents = vizWindow.webContents
-    vizContents.on('will-navigate', (e, url) => {
-      if (url !== vizContents.getURL()) e.preventDefault()
-    })
-
-    if (process.env.ELECTRON_RENDERER_URL) {
-      vizWindow.loadURL(process.env.ELECTRON_RENDERER_URL + '/visualizer.html')
-    } else {
-      vizWindow.loadFile(join(__dirname, '../renderer/visualizer.html'))
-    }
-
-    // Once the popout has loaded (and registered its theme listener), ask the main renderer to push the
-    // current theme so it recolors immediately even when opened mid-session.
-    vizWindow.webContents.once('did-finish-load', () => {
-      mainWindow?.webContents.send('viz:request-theme')
-    })
-
-    vizWindow.on('closed', () => {
-      vizWindow = null
-      mainWindow?.webContents.send('viz:popout-closed')
-    })
+    const display = displays.find(d => d.id === displayId) ?? displays[0]
+    pendingDisplay = display.bounds
+    return true
   })
 
   // App utilities
@@ -473,7 +490,6 @@ app.whenReady().then(() => {
   ipcMain.handle('viz:close', () => {
     if (vizWindow && !vizWindow.isDestroyed()) {
       vizWindow.close()
-      vizWindow = null
     }
   })
 

@@ -1,13 +1,13 @@
 import React, { useEffect, useRef } from 'react'
-import { getAnalyser } from '@/lib/audio'
+import { currentAnalyser, FFT_SIZE } from '@/lib/audio'
 import { DEFAULT_PALETTE, lerpStops, resolvePalette, type Palette } from '@/lib/viz-palette'
 import { THEME_EVENT } from '@/lib/theme'
 import { usePlayerStore } from '@/store/player'
 
-const BAR_COUNT = 28
+const BAR_COUNT = 40
 const SOURCE_BARS = BAR_COUNT / 2
 const GAP = 2
-const SEG_H = 3
+const SEG_H = 2
 const SEG_GAP = 1
 
 function logBinRange(barIdx: number, barCount: number, binCount: number): [number, number] {
@@ -21,7 +21,8 @@ function Visualizer({ height = 40 }: { height?: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rafRef = useRef<number>(0)
   const peakRef = useRef<Float32Array>(new Float32Array(BAR_COUNT).fill(0))
-  const isPlaying = usePlayerStore((s) => s.isPlaying)
+  // The fullscreen scene covers the mini spectrum. Stop its analyser reads and draw loop.
+  const isPlaying = usePlayerStore((s) => s.isPlaying && !s.vizFullscreen)
   const isPlayingRef = useRef(isPlaying)
   const startRef = useRef<(() => void) | null>(null)
   const paletteRef = useRef<Palette>(DEFAULT_PALETTE)
@@ -47,20 +48,22 @@ function Visualizer({ height = 40 }: { height?: number }) {
     // Resizing the backing store clears the bitmap, so repaint once: a paused loop has stopped
     // itself and would otherwise leave the spectrum blank. start() is a no-op while it's running.
     const onResize = () => { measure(); startRef.current?.() }
+    const observer = new ResizeObserver(onResize)
+    observer.observe(canvas)
     window.addEventListener('resize', onResize)
 
-    const analyser = getAnalyser()
-    const dataArray = new Uint8Array(analyser.frequencyBinCount)
-    const binCount = analyser.frequencyBinCount
+    const binCount = FFT_SIZE / 2
+    const dataArray = new Uint8Array(binCount)
 
     function draw() {
-      analyser.getByteFrequencyData(dataArray)
+      if (isPlayingRef.current) currentAnalyser()?.getByteFrequencyData(dataArray)
+      else dataArray.fill(0)
 
       ctx!.clearRect(0, 0, W_CSS, H_CSS)
       const pal = paletteRef.current
 
       const totalGap = (BAR_COUNT - 1) * GAP
-      const barW = (W_CSS - totalGap) / BAR_COUNT
+      const barW = Math.max(1, (W_CSS - totalGap) / BAR_COUNT)
 
       let anyAlive = false
       for (let i = 0; i < BAR_COUNT; i++) {
@@ -68,7 +71,7 @@ function Visualizer({ height = 40 }: { height?: number }) {
         const [lo, hi] = logBinRange(sourceIdx, SOURCE_BARS, binCount)
         let maxBin = 0
         for (let b = lo; b < hi; b++) maxBin = Math.max(maxBin, dataArray[b])
-        const val = maxBin / 255
+        const val = Math.min(1, (maxBin / 255) ** 1.5 * 1.3)
 
         peakRef.current[i] = Math.max(val, peakRef.current[i] * 0.94)
         if (peakRef.current[i] > 0.002) anyAlive = true
@@ -105,6 +108,7 @@ function Visualizer({ height = 40 }: { height?: number }) {
     startRef.current = start
     start()
     return () => {
+      observer.disconnect()
       window.removeEventListener('resize', onResize)
       cancelAnimationFrame(rafRef.current); rafRef.current = 0; startRef.current = null
     }

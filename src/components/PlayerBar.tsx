@@ -42,6 +42,15 @@ const TICK_MARKS = Array.from({ length: 21 }, (_, i) => (
   />
 ))
 
+// A paused element can keep its demuxer, decoded frames and read-ahead buffers.
+// Retire the outgoing source only after any overlap has finished.
+function releaseDeck(el: HTMLAudioElement | null) {
+  if (!el?.hasAttribute('src')) return
+  el.pause()
+  el.removeAttribute('src')
+  el.load()
+}
+
 export default function PlayerBar() {
   const {
     currentTrack,
@@ -96,14 +105,22 @@ export default function PlayerBar() {
     return state.repeat === 'all' && state.activeQueue().length > 1   // repeat-all wraps to a NEW track only with >1
   }
 
+  const preampDb = useSettingsStore((s) => s.preampDb)
+  const mono = useSettingsStore((s) => s.mono)
+  const hasTrack = !!track
+  // Create both decks and apply saved preferences before the first track starts.
   useEffect(() => {
+    if (!hasTrack) return
     const a = deckARef.current, b = deckBRef.current
     if (!a || !b || connectedRef.current) return
     connectDeck(a, 'a')
     connectDeck(b, 'b')
     a.volume = b.volume = usePlayerStore.getState().volume
     connectedRef.current = true
-  }, [])
+  }, [hasTrack])
+  useEffect(() => { if (hasTrack) setEqBands(eq.bands) }, [hasTrack, eq.bands])
+  useEffect(() => { if (hasTrack) setPreampDb(preampDb) }, [hasTrack, preampDb])
+  useEffect(() => { if (hasTrack) setMono(mono) }, [hasTrack, mono])
 
   // Start the new current track. A crossfade (overlap) happens ONLY on an end-of-track auto-advance — the
   // outgoing deck plays its tail and ramps down while the incoming ramps up. A MANUAL change (clicking a
@@ -111,7 +128,12 @@ export default function PlayerBar() {
   // (a clean cut) — never a fade. crossfadeArmedRef is set by the near-end handler just before it advances,
   // so it tells us which case this is.
   useEffect(() => {
-    if (!track) return
+    if (!track) {
+      clearRetire()
+      releaseDeck(deckARef.current)
+      releaseDeck(deckBRef.current)
+      return
+    }
     const sec = fadeSecRef.current
     const autoAdvance = crossfadeArmedRef.current   // true only when the previous song ran into this one
     crossfadeArmedRef.current = false
@@ -121,7 +143,7 @@ export default function PlayerBar() {
     const fromEl = deckEl(fromDeck)
     if (!toEl) return
     clearRetire()
-    toEl.src = trackUrl(track.path)
+    toEl.src = trackUrl(track)
     toEl.load()
     toEl.playbackRate = speedRef.current      // el.load() resets the rate; re-assert it
     if (isPlaying) {
@@ -132,15 +154,15 @@ export default function PlayerBar() {
       rampDeck(toDeck, 1, blend ? sec : 0)
       if (blend && fromEl) {
         rampDeck(fromDeck, 0, sec)
-        retireTimerRef.current = window.setTimeout(() => { fromEl.pause(); retireTimerRef.current = null }, sec * 1000 + 60)
+        retireTimerRef.current = window.setTimeout(() => { releaseDeck(fromEl); retireTimerRef.current = null }, sec * 1000 + 60)
       } else if (fromEl) {
         rampDeck(fromDeck, 0, 0)
-        fromEl.pause()
+        releaseDeck(fromEl)
       }
     } else {
       rampDeck(toDeck, 1, 0)                   // staged but silent until play
       rampDeck(fromDeck, 0, 0)
-      if (fromEl) fromEl.pause()
+      releaseDeck(fromEl)
     }
     activeDeckRef.current = toDeck
   }, [track?.id])
@@ -158,8 +180,8 @@ export default function PlayerBar() {
     } else {
       // Pause whatever is sounding — the active deck and any still-retiring outgoing deck. No fade: play/pause
       // is instant (the crossfade is strictly a song→song transition).
-      deckARef.current?.pause()
-      deckBRef.current?.pause()
+      el.pause()
+      releaseDeck(deckEl(activeDeckRef.current === 'a' ? 'b' : 'a'))
       clearRetire()
     }
   }, [isPlaying])
@@ -170,10 +192,10 @@ export default function PlayerBar() {
   }, [volume])
 
   useEffect(() => {
-    if (popoutOpen) startPublishing(() => usePlayerStore.getState().isPlaying)
+    if (popoutOpen && isPlaying) startPublishing()
     else stopPublishing()
     return stopPublishing
-  }, [popoutOpen])
+  }, [popoutOpen, isPlaying])
 
   useEffect(() => {
     const unsub = window.hub.onMainFullscreenChange((fs) => {
@@ -189,7 +211,7 @@ export default function PlayerBar() {
 
   useEffect(() => {
     const unsub = window.hub.onVisualizerCommand((command) => {
-      if (command.type === 'prev') prev()
+      if (command.type === 'prev') previous()
       if (command.type === 'next') next()
       if (command.type === 'toggle') setPlaying(!usePlayerStore.getState().isPlaying)
       if (command.type === 'seek') seekTo(command.time)
@@ -234,17 +256,6 @@ export default function PlayerBar() {
     })
   }, [isPlaying, track?.id, track?.title, track?.artist, track?.coverUrl, currentTime, duration, volume, upNext, publishedQueue, publishedIndex, snapshotEpoch, popoutOpen])
 
-  // Apply the 10-band EQ. eq.bands is always a fresh array (store copies on every change), so this fires on
-  // every preset/band change.
-  useEffect(() => {
-    setEqBands(eq.bands)
-  }, [eq.bands])
-
-  // Apply persisted pre-amp + mono + speed prefs to the graph / element (initial + on change).
-  const preampDb = useSettingsStore((s) => s.preampDb)
-  const mono = useSettingsStore((s) => s.mono)
-  useEffect(() => { setPreampDb(preampDb) }, [preampDb])
-  useEffect(() => { setMono(mono) }, [mono])
   useEffect(() => {
     if (deckARef.current) deckARef.current.playbackRate = speed
     if (deckBRef.current) deckBRef.current.playbackRate = speed
@@ -264,9 +275,9 @@ export default function PlayerBar() {
       const st = usePlayerStore.getState()
       switch (e.key) {
         case ' ':
-        case 'Spacebar': e.preventDefault(); setPlaying(!st.isPlaying); break
+        case 'Spacebar': e.preventDefault(); if (st.currentTrack()) setPlaying(!st.isPlaying); break
         case 'ArrowRight': e.preventDefault(); if (e.shiftKey) next(); else seekTo((st.currentTime || 0) + 5); break
-        case 'ArrowLeft': e.preventDefault(); if (e.shiftKey) prev(); else seekTo((st.currentTime || 0) - 5); break
+        case 'ArrowLeft': e.preventDefault(); if (e.shiftKey) previous(); else seekTo((st.currentTime || 0) - 5); break
         case 'ArrowUp': e.preventDefault(); setVolume(Math.min(1, st.volume + 0.05)); break
         case 'ArrowDown': e.preventDefault(); setVolume(Math.max(0, st.volume - 0.05)); break
         case 'm':
@@ -281,6 +292,12 @@ export default function PlayerBar() {
   useEffect(() => () => {
     if (retireTimerRef.current !== null) window.clearTimeout(retireTimerRef.current)
   }, [])
+
+  function previous() {
+    // The store can reset its clock, but the active deck must also seek back to zero.
+    if (usePlayerStore.getState().currentTime > 3) seekTo(0)
+    else prev()
+  }
 
   function seekTo(t: number) {
     const el = activeEl()
@@ -358,16 +375,16 @@ export default function PlayerBar() {
     const list = await window.hub.listDisplays()
     setDisplays(list)
     if (list.length === 1) {
-      await window.hub.openVisualizerPopout(list[0].id)
-      setPopoutOpen(true)
+      await handlePickDisplay(list[0].id)
     } else {
       setShowDisplayPicker((v) => !v)
     }
   }
 
   async function handlePickDisplay(displayId: number) {
-    await window.hub.openVisualizerPopout(displayId)
-    setPopoutOpen(true)
+    if (await window.hub.prepareVisualizerPopout(displayId)) {
+      setPopoutOpen(!!window.open('visualizer.html', '_blank'))
+    }
     setShowDisplayPicker(false)
   }
 
@@ -399,7 +416,7 @@ export default function PlayerBar() {
 
   return (
     <div
-      className="relative flex items-center px-[14px] gap-[14px] select-none"
+      className="player-strip relative flex items-center px-[14px] gap-[14px] select-none"
       style={{
         height: 80,
         background: 'linear-gradient(180deg, #060a07 0%, var(--bg-1) 100%)',
@@ -413,6 +430,7 @@ export default function PlayerBar() {
 
       {/* Two decks so songs overlap during a crossfade; the active deck drives the store + UI. */}
       <audio
+        crossOrigin="anonymous"
         ref={deckARef}
         onTimeUpdate={(e) => handleTimeUpdate('a', e.currentTarget)}
         onLoadedMetadata={(e) => handleLoadedMeta('a', e.currentTarget)}
@@ -421,6 +439,7 @@ export default function PlayerBar() {
         onPause={() => { if (activeDeckRef.current === 'a') setPlaying(false) }}
       />
       <audio
+        crossOrigin="anonymous"
         ref={deckBRef}
         onTimeUpdate={(e) => handleTimeUpdate('b', e.currentTarget)}
         onLoadedMetadata={(e) => handleLoadedMeta('b', e.currentTarget)}
@@ -432,13 +451,13 @@ export default function PlayerBar() {
       {/* === LEFT: Cover + meta (240px) === */}
       <div
         className="flex items-center gap-3 flex-shrink-0 relative z-[1] cursor-default"
-        style={{ width: 240 }}
+        style={{ width: 'clamp(152px, 21vw, 300px)' }}
         onContextMenu={handleCoverContextMenu}
       >
         <VectorGridCover src={track?.coverUrl} label={`A:${trackId}`} size={60} />
         <div className="min-w-0 flex-1">
           <p
-            className="font-lcd text-[14px] truncate leading-tight phosphor-glow"
+            className="font-lcd text-[14px] truncate leading-tight"
             style={{ color: 'var(--accent)', letterSpacing: '0.5px', cursor: track ? 'pointer' : 'default' }}
             title={track ? `${track.title || '—'} — click for properties` : undefined}
             onClick={() => {
@@ -468,19 +487,21 @@ export default function PlayerBar() {
         >
           <Shuffle size={11} />
         </button>
-        <button onClick={prev} className="metal-key" style={{ width: 26, height: 26 }}>
+        <button onClick={previous} title="Previous" className="metal-key" style={{ width: 26, height: 26 }}>
           <SkipBack size={12} />
         </button>
         <button
           onClick={() => setPlaying(!isPlaying)}
-          className="metal-key is-primary"
-          style={{ width: 36, height: 36 }}
+          disabled={!track}
+          title={isPlaying ? 'Pause' : 'Play'}
+          className="metal-key is-primary main-play"
+          style={{ width: 40, height: 40 }}
         >
           {isPlaying
             ? <Pause size={14} />
             : <Play size={14} />}
         </button>
-        <button onClick={next} className="metal-key" style={{ width: 26, height: 26 }}>
+        <button onClick={next} title="Next" className="metal-key" style={{ width: 26, height: 26 }}>
           <SkipForward size={12} />
         </button>
         <button
@@ -534,21 +555,21 @@ export default function PlayerBar() {
             />
           </div>
 
-          <span className="font-lcd text-[16px] flex-shrink-0" style={{ color: 'var(--accent-deep)', letterSpacing: 1 }}>
+          <span className="font-lcd text-[16px] flex-shrink-0" style={{ color: 'rgb(var(--ink-rgb) / 0.68)', letterSpacing: 1 }}>
             {fmtDuration(duration)}
           </span>
         </div>
 
-        {/* Row 2: spectrum + bitrate */}
+        {/* Row 2: spectrum + file type */}
         <div className="flex items-center gap-3 mt-1">
-          <span className="font-mono text-[9px] uppercase tracking-[1.5px] flex-shrink-0" style={{ color: 'var(--accent-deep)' }}>
+          <span className="font-mono text-[9px] uppercase tracking-[1.5px] flex-shrink-0" style={{ color: 'rgb(var(--ink-rgb) / 0.68)' }}>
             SPECTRUM
           </span>
           <div className="flex-1 min-w-0">
-            <Visualizer height={18} />
+            {!vizFullscreen && <Visualizer height={18} />}
           </div>
-          <span className="font-mono text-[9px] uppercase tracking-[1px] flex-shrink-0 ml-auto" style={{ color: 'var(--accent-deep)' }}>
-            320 KBPS · 44.1 KHZ · STEREO
+          <span className="font-mono text-[9px] uppercase tracking-[1px] flex-shrink-0 ml-auto" style={{ color: 'rgb(var(--ink-rgb) / 0.68)' }}>
+            {track ? track.path.split('.').pop()?.toUpperCase() : 'IDLE'}
           </span>
         </div>
       </div>

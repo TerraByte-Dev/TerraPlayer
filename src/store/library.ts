@@ -72,11 +72,10 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     try {
       // scanLibrary must finish first — it may insert into library_folders on first run,
       // and listFolders run in parallel would read before that insert completes.
-      const { playlists, tracks, summary } = await hub.scanLibrary()
-      const [tags, folders, { totalBytes }] = await Promise.all([
+      const { playlists, tracks, summary, totalBytes } = await hub.scanLibrary()
+      const [tags, folders] = await Promise.all([
         hub.listTags(),
         hub.listFolders(),
-        hub.getDriveStats(),
       ])
       // Drop a stale selection if its track no longer exists, so tag edits can't
       // land on a different song that may have inherited a reused row.

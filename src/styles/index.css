@@ -95,7 +95,7 @@ body {
       transparent 0 2px,
       rgb(var(--accent-rgb) / 0.025) 2px 3px
     );
-    mix-blend-mode: screen;
+    /* Normal alpha compositing avoids a full-window blend surface. */
     z-index: 50;
   }
 

@@ -1,5 +1,6 @@
+import './styles/library.css'
 import React, { useCallback, useEffect, useState } from 'react'
-import { Pencil, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import TrackList from './components/TrackList'
 import PlayerBar from './components/PlayerBar'
@@ -10,13 +11,8 @@ import FullscreenVisualizer from './components/FullscreenVisualizer'
 import TitleBar from './components/TitleBar'
 import ContextMenu from './components/ContextMenu'
 import QueuePanel from './components/QueuePanel'
-import UtilityOverlay from './components/utilities/UtilityOverlay'
-import Arcade from './components/arcade/Arcade'
 import SwipeCard from './components/SwipeCard'
 import UtilityTimerHost from './components/utilities/UtilityTimerHost'
-import Settings from './components/Settings'
-import Downloader from './components/Downloader'
-import DownloaderPanel from './components/DownloaderPanel'
 import type { UtilityMode } from './components/utilities/UtilityDock'
 import { useLibraryStore } from './store/library'
 import { usePlayerStore } from './store/player'
@@ -26,9 +22,16 @@ import { useSwipeStore } from './store/swipe'
 import { THEME_EVENT, getThemeId, getTheme } from './lib/theme'
 import { hub } from './lib/ipc'
 
+const Arcade = React.lazy(() => import('./components/arcade/Arcade'))
+const UtilityOverlay = React.lazy(() => import('./components/utilities/UtilityOverlay'))
+const Downloader = React.lazy(() => import('./components/Downloader'))
+const DownloaderPanel = React.lazy(() => import('./components/DownloaderPanel'))
+const Settings = React.lazy(() => import('./components/Settings'))
+
 export default function App() {
   const { load, rightPanelOpen, panelMode, toggleRightPanel, selectedTrackId, addPaths } = useLibraryStore()
-  const { vizFullscreen, setVizFullscreen } = usePlayerStore()
+  const vizFullscreen = usePlayerStore(s => s.vizFullscreen)
+  const setVizFullscreen = usePlayerStore(s => s.setVizFullscreen)
   const swipeOpen = useSwipeStore((s) => s.tagId !== null)
   const [dragActive, setDragActive] = useState(false)
   const [utilityMode, setUtilityMode] = useState<UtilityMode | null>(null)
@@ -155,7 +158,7 @@ export default function App() {
     setUtilityFullscreen(fullscreen)
   }
 
-  // Stable identities: App re-renders ~4x/sec while a track plays (the currentTime tick), and a
+  // Stable identities: a
   // fresh callback each time would re-reconcile the whole mounted game for as long as the
   // cabinet is parked open.
   const handleOpenArcade = useCallback(() => {
@@ -198,7 +201,7 @@ export default function App() {
 
   return (
     <div
-      className="term-shell crt-scanlines crt-vignette flex flex-col h-screen overflow-hidden relative"
+      className={`term-shell flex flex-col h-screen overflow-hidden relative ${vizFullscreen ? 'showing-scene' : 'crt-scanlines crt-vignette'}`}
       style={{ background: '#000' }}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -219,7 +222,7 @@ export default function App() {
       <div className="relative z-[1] flex flex-1 overflow-hidden">
         <Sidebar onOpenUtility={handleOpenUtility} onOpenArcade={handleOpenArcade} />
 
-        <main className="flex-1 flex flex-col overflow-hidden" style={{ background: '#000' }}>
+        <main className="flex-1 min-w-0 flex flex-col overflow-hidden" style={{ background: '#000' }}>
           <TrackList />
         </main>
 
@@ -246,59 +249,52 @@ export default function App() {
 
         {showQueuePanel && <QueuePanel />}
 
-        {showDownloaderPanel && <DownloaderPanel onOpenSettings={() => setSettingsOpen(true)} />}
+        {showDownloaderPanel && <React.Suspense fallback={null}>
+          <DownloaderPanel onOpenSettings={() => setSettingsOpen(true)} />
+        </React.Suspense>}
       </div>
 
       <div className="relative z-[1]">
         <PlayerBar />
       </div>
 
-      {!showMetadataPanel && (
-        <button
-          onClick={toggleRightPanel}
-          title="Edit metadata & tags"
-          className="metal-key fixed right-4 w-7 h-7 flex items-center justify-center shadow-lg z-10"
-          style={{ bottom: 'calc(80px + 12px)' }}
-        >
-          <Pencil size={12} />
-        </button>
-      )}
-
       {vizFullscreen && (
         <FullscreenVisualizer source="analyser" onClose={handleCloseFullscreen} />
       )}
 
-      {arcadeOpen && (
-        <Arcade
-          focusNonce={arcadeNonce}
-          fullscreen={arcadeFullscreen}
-          onClose={handleCloseArcade}
-          onFullscreenChange={handleArcadeFullscreen}
-        />
-      )}
+      <React.Suspense fallback={null}>
+        {arcadeOpen && (
+          <Arcade
+            focusNonce={arcadeNonce}
+            fullscreen={arcadeFullscreen}
+            onClose={handleCloseArcade}
+            onFullscreenChange={handleArcadeFullscreen}
+          />
+        )}
 
-      {swipeOpen && <SwipeCard />}
+        {swipeOpen && <SwipeCard />}
 
-      {utilityMode && (
-        <UtilityOverlay
-          mode={utilityMode}
-          fullscreen={utilityFullscreen}
-          onClose={handleCloseUtility}
-          onFullscreenChange={handleUtilityFullscreen}
-        />
-      )}
+        {utilityMode && (
+          <UtilityOverlay
+            mode={utilityMode}
+            fullscreen={utilityFullscreen}
+            onClose={handleCloseUtility}
+            onFullscreenChange={handleUtilityFullscreen}
+          />
+        )}
 
-      {settingsOpen && (
-        <Settings
-          onClose={() => setSettingsOpen(false)}
-          onOpenDownloader={() => {
-            setSettingsOpen(false)
-            useDownloaderStore.getState().openPanel()
-          }}
-        />
-      )}
+        {settingsOpen && (
+          <Settings
+            onClose={() => setSettingsOpen(false)}
+            onOpenDownloader={() => {
+              setSettingsOpen(false)
+              useDownloaderStore.getState().openPanel()
+            }}
+          />
+        )}
 
-      {downloaderView === 'modal' && <Downloader />}
+        {downloaderView === 'modal' && <Downloader />}
+      </React.Suspense>
 
       <UtilityTimerHost onOpenTimer={() => handleOpenUtility('timer')} />
 

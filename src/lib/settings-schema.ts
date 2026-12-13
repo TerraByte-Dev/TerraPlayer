@@ -2,6 +2,7 @@
 // is unit-testable under node and so a hand-edited or corrupt file can never push malformed data into the
 // app: every imported value is clamped/validated and merged over a complete set of defaults.
 
+import { DEFAULT_VIZ, normalizeViz, type VizSettings } from './viz-settings.ts'
 import { isKnownThemeId, DEFAULT_THEME_ID, isKnownUiScaleId, DEFAULT_UI_SCALE_ID } from './theme.ts'
 import { coerceEqSettings, eqPresetGains, clampPreamp, clampSpeed, clampFadeSec, clamp, type EqSettings } from './audio-math.ts'
 
@@ -13,6 +14,7 @@ export const EXPORT_VERSION = 2
 export type RepeatMode = 'off' | 'all' | 'one'
 
 export interface SettingsPayload {
+  visualizer: VizSettings
   theme: string
   display: { scanlines: boolean; reduceMotion: boolean; uiScale: string }
   audio: { volume: number; preampDb: number; mono: boolean; eq: EqSettings }
@@ -26,6 +28,7 @@ export interface SettingsExport extends SettingsPayload {
 }
 
 export const DEFAULT_SETTINGS: SettingsPayload = {
+  visualizer: DEFAULT_VIZ,
   theme: DEFAULT_THEME_ID,
   display: { scanlines: true, reduceMotion: false, uiScale: DEFAULT_UI_SCALE_ID },
   audio: { volume: 0.8, preampDb: 0, mono: false, eq: eqPresetGains('off') },
@@ -54,6 +57,7 @@ export function normalizeSettings(raw: unknown): SettingsPayload {
   const audio = obj(r.audio)
   const playback = obj(r.playback)
   return {
+    visualizer: normalizeViz(r.visualizer),
     theme: isKnownThemeId(r.theme) ? r.theme : DEFAULT_SETTINGS.theme,
     display: {
       scanlines: bool(display.scanlines, DEFAULT_SETTINGS.display.scanlines),
