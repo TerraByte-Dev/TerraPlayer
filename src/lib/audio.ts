@@ -177,7 +177,7 @@ export function startPublishing(): void {
   if (publishTimer !== null) return
   // The main window may be minimized or covered by the popout. Its animation frames can
   // stop completely while audio plays. Only run this clock when a playing popout needs it.
-  const read = createBandReader(getAnalyser())
+  const read = createBandReader(getAnalyser(), true)
   publishTimer = window.setInterval(() => window.hub.publishAudioFrame(read()), Math.ceil(1000 / PUBLISH_FPS))
 }
 

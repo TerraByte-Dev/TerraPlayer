@@ -36,21 +36,19 @@ export default function MetadataEditor() {
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     } catch (e) {
-      console.error(e)
+      useLibraryStore.setState({ error: String(e) })
     }
     setSaving(false)
   }
 
   return (
     <div className="p-4 space-y-4">
-      <p className="font-mono text-[9px] uppercase tracking-[2px]" style={{ color: 'var(--accent2)' }}>METADATA</p>
-
-      <div className="w-full aspect-square overflow-hidden">
-        <VectorGridCover
-          src={track.coverUrl}
-          label={`A:${String(track.id).padStart(3, '0')}`}
-          size={undefined as unknown as number}
-        />
+      <div className="flex gap-3 items-center">
+        <VectorGridCover src={track.coverUrl} label={`A:${String(track.id).padStart(3, '0')}`} size={48} />
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-[2px]" style={{ color: 'var(--accent2)' }}>Metadata</p>
+          <p className="font-term text-xs truncate">{track.artist || 'Unknown artist'}</p>
+        </div>
       </div>
 
       <div className="space-y-3">

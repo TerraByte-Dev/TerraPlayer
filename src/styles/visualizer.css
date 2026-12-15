@@ -11,13 +11,12 @@
 /* Fade only the controls so the compositor doesn't need a full-display HUD surface. */
 .viz-hud { pointer-events: none; }
 .viz-hud > * { pointer-events: auto; transition: opacity 400ms; }
-.viz-sleep:not(:has(:focus-visible)) { cursor: none; }
-.viz-sleep:not(:has(:focus-visible)) .viz-hud > * { opacity: 0; pointer-events: none; }
-.viz-sleep:not(:has(:focus-visible)) .viz-top > button { pointer-events: none; }
+.viz-sleep, .viz-sleep * { cursor: none !important; }
+.viz-sleep .viz-hud > *, .viz-sleep .viz-top > button { opacity: 0; pointer-events: none; }
 .viz-glass {
   background: #080f16ed;
   border: 1px solid var(--rule);
-  border-radius: 12px;
+  border-radius: 4px;
   box-shadow: 0 10px 38px #0006;
 }
 .viz-stage button {
@@ -41,7 +40,7 @@
   gap: 10px;
   pointer-events: none;
 }
-.viz-top > button { pointer-events: auto; border-radius: 9px; height: 38px; padding: 0 14px; }
+.viz-top > button { pointer-events: auto; border-radius: 3px; height: 38px; padding: 0 14px; }
 .viz-top > button:last-child { width: 38px; padding: 0; }
 .viz-name { margin-right: auto; margin-left: 8px; display: flex; gap: 16px; align-items: center; text-shadow: 0 1px 5px black; }
 .viz-stage small, .viz-name, .viz-stage h3 {
@@ -59,7 +58,7 @@
   top: 72px;
   width: min(314px, 100% - 48px);
   max-height: calc(100% - 94px);
-  background-color: #080f16fa;
+  background-color: #111510fc;
   overflow: hidden;
 }
 .viz-queue { left: auto; right: 24px; }
@@ -71,7 +70,7 @@
 .viz-choices button {
   position: relative;
   border: 1px solid var(--rule);
-  border-radius: 7px;
+  border-radius: 3px;
   overflow: hidden;
   flex-direction: column;
   background: #ffffff05;
@@ -88,7 +87,8 @@
 .viz-switch[aria-checked=true] i::after { background: #080f16; }
 .viz-hint { margin-top: 5px; font-size: 12px; color: #b7c4d3; }
 .viz-stage h3 { color: #93a5b6; margin: 14px 0 8px; font-size: 10px; }
-.viz-colors { display: flex; gap: 9px; }
+.viz-choices kbd { opacity: .65; font-size: 10px; }
+.viz-colors { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; }
 .viz-colors button { flex: 1; flex-direction: column; font-size: 11px; color: #c6d2dc; }
 .viz-colors i { width: 100%; height: 13px; border-radius: 3px; }
 .viz-colors [aria-pressed=true] i { outline: 1px solid #fff; outline-offset: 2px; }
@@ -108,28 +108,77 @@
 .viz-deck {
   position: absolute;
   left: 50%;
-  bottom: 24px;
+  bottom: 22px;
   transform: translateX(-50%);
-  width: min(820px, 100% - 48px);
+  width: min(920px, 100% - 40px);
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 10px;
-  padding: 16px 20px 10px;
+  grid-template-columns: minmax(160px, 1fr) auto minmax(170px, 1fr) 132px;
+  gap: 17px;
+  padding: 12px 18px;
   align-items: center;
+  color: #ede4cf;
+  background: linear-gradient(#2a2b27, #191b19 46%, #121513);
+  border: 1px solid #080907;
+  border-radius: 5px;
+  box-shadow: inset 0 1px #eee2bb55, inset 0 -2px #090a09, 0 8px 24px #0009;
 }
-.viz-track, .viz-transport, .viz-volume, .viz-seek { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.viz-track > :first-child { flex-shrink: 0; }
-.viz-track p { font-size: 14px; }
-.viz-track p + p { font-size: 12px; color: #b4c2cf; }
-.viz-track small { font-size: 9px; }
-.viz-volume { justify-content: end; }
-.viz-volume input[type=range] { width: min(115px, 70%); }
-.viz-seek { grid-column: 1 / -1; font: 11px "IBM Plex Mono", monospace; color: #bccbd7; }
-.viz-transport button { width: 34px; height: 34px; border-radius: 50%; }
-.viz-transport .viz-play { width: 44px; height: 44px; background: var(--accent); color: #020608; }
-@media (max-width: 750px) {
-  .viz-deck { grid-template-columns: 1fr auto; }
-  .viz-volume, .viz-track > :first-child { display: none; }
+.viz-track, .viz-transport, .viz-volume, .viz-seek { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.viz-track > :first-child { flex-shrink: 0; box-shadow: 0 1px #fff2, 0 0 0 1px black; }
+.viz-track p { font-weight: 500; font-size: 14px; }
+.viz-track p + p { font: 12px "IBM Plex Mono", monospace; color: #c6bcaa; }
+.viz-track small { font-size: 9px; letter-spacing: 1.4px; }
+.viz-volume { grid-column: 4; gap: 7px; }
+.viz-volume output { font: 11px "IBM Plex Mono", monospace; min-width: 28px; text-align: right; }
+.viz-seek {
+  grid-column: 3; grid-row: 1;
+  padding: 3px 10px 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  row-gap: 1px;
+  text-align: right;
+  background: #060c09;
+  border-radius: 2px;
+  box-shadow: inset 0 2px 5px black, 0 1px #ffffff21;
+  font: 13px "IBM Plex Mono", monospace; color: #dbb67b;
+}
+.viz-seek span { text-align: left; color: var(--ink); text-shadow: 0 0 6px var(--accent-deep); }
+.viz-stage .viz-seek input[type=range] {
+  grid-row: 2; grid-column: 1/-1;
+  background: repeating-linear-gradient(90deg,#f0ca885e 0 1px,transparent 1px 5%) top/100% 5px no-repeat;
+  padding-top: 8px;
+}
+.viz-stage .viz-deck input[type=range]::-webkit-slider-thumb {
+  width: 5px; height: 14px; margin-top: -5px; border-radius: 1px;
+  background: #ffda93; box-shadow: 0 0 5px #ffb75388;
+}
+.viz-transport { gap: 2px; padding: 3px; background: #060706; border-radius: 4px; box-shadow: 0 1px #ffffff26; }
+.viz-transport button, .viz-top button {
+  height: 37px; border-radius: 2px;
+  border: 1px solid #060706;
+  background: linear-gradient(#373934, #20231f);
+  color: #e8dfce;
+  box-shadow: inset 0 1px #ffffff36, inset 0 -2px #0006, 0 1px 3px #0006;
+}
+.viz-transport button { width: 38px; }
+.viz-transport .viz-play { width: 54px; color: var(--accent); background: linear-gradient(#293b33,#16231e); }
+.viz-transport button:active, .viz-top button[aria-expanded=true] { box-shadow: inset 0 2px 6px #000c; }
+.viz-transport button:hover, .viz-top button:hover { filter: brightness(1.25); }
+@media (max-width: 790px) {
+  .viz-deck { grid-template-columns: minmax(0, 1fr) auto 105px; padding: 10px 14px; gap: 9px; }
+  .viz-volume { grid-column: 3; }
+  .viz-seek { grid-column: 1/-1; grid-row: 2; display: flex; padding: 3px 8px; }
   .viz-name { flex-direction: column; gap: 0; align-items: start; }
   .viz-top > button { padding: 0 8px; }
 }
+@media (max-width: 535px) {
+  .viz-track > :first-child, .viz-name small, .viz-volume output { display: none; }
+  .viz-deck { grid-template-columns: minmax(0, 1fr) auto 64px; }
+  .viz-transport button { width: 28px; }
+  .viz-transport .viz-play { width: 34px; }
+}
+.viz-tabs { display: flex; padding: 9px 14px 0; gap: 5px; }
+.viz-tabs button { flex: 1; font-size: 13px; padding: 7px; border-radius: 5px; }
+.viz-tabs button[aria-pressed=true] { color: var(--accent); background: var(--light); }
+.viz-choices button { min-width: 0; }
+.viz-choices canvas { max-height: 60px; }
+.viz-scroll { overscroll-behavior: contain; }

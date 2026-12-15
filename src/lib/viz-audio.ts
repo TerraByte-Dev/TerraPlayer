@@ -1,16 +1,17 @@
 import type { Scene } from './viz-settings.ts'
 
-// Log-spaced from 30 Hz to 16 kHz. Reduce here so the popout receives only 64 bytes.
+// Log-spaced from 30 Hz to 16 kHz. Append a short time trace for the live scopes.
 export const BANDS = 64
 export function bandEdges(sampleRate: number, fftSize: number) {
   return Uint16Array.from({ length: BANDS + 1 }, (_, i) =>
     Math.min(fftSize / 2, Math.max(1, Math.round(30 * (16000 / 30) ** (i / BANDS) * fftSize / sampleRate))))
 }
 
-export function createBandReader(analyser: AnalyserNode) {
+export function createBandReader(analyser: AnalyserNode, trace = false) {
   const edges = bandEdges(analyser.context.sampleRate, analyser.fftSize)
   const raw = new Uint8Array(analyser.frequencyBinCount)
-  const bands = new Uint8Array(BANDS)
+  const bands = new Uint8Array(BANDS + (trace ? 512 : 0))
+  const samples = bands.subarray(BANDS)
   return () => {
     analyser.getByteFrequencyData(raw)
     for (let i = 0; i < BANDS; i++) {
@@ -19,6 +20,7 @@ export function createBandReader(analyser: AnalyserNode) {
       for (let j = edges[i]; j < end && j < raw.length; j++) peak = Math.max(peak, raw[j])
       bands[i] = peak
     }
+    if (trace) analyser.getByteTimeDomainData(samples)
     return bands
   }
 }
@@ -45,6 +47,10 @@ export function classify(low: number, high: number): Profile {
 
 export class SoundFrame {
   readonly bands = new Float32Array(BANDS)
+  readonly wave = new Uint8Array(512).fill(128)
+  readonly history = new Float32Array(180 * BANDS)
+  head = 0
+  private elapsed = 0
   private previous = new Float32Array(BANDS)
   private flux = 0
   private cooldown = 0.25
@@ -74,6 +80,15 @@ export class SoundFrame {
       if (i < 16) low += power
       else if (i < 47) mid += power
       else high += power
+    }
+    if (data.length >= BANDS + this.wave.length) {
+      for (let i = 0; i < this.wave.length; i++) this.wave[i] = data[BANDS+i]
+    }
+    this.elapsed += dt
+    while (this.elapsed >= 1/30) {
+      this.elapsed -= 1/30
+      this.head = (this.head + 1) % 180
+      this.history.set(this.bands, this.head * BANDS)
     }
     this.bass += (low / 16 - this.bass) * attack
     this.mid += (mid / 31 - this.mid) * attack

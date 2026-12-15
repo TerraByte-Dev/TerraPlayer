@@ -1,3 +1,4 @@
+import { drawStudio } from './viz-studio'
 import { BANDS, SoundFrame } from './viz-audio'
 import { COLORS, type VizSettings } from './viz-settings'
 import { resolvePalette } from './viz-palette'
@@ -73,7 +74,7 @@ export function drawScene(c: Context, s: SoundFrame, v: VizSettings, colors: Col
   c.scale(height / 1000, height / 1000)
   c.globalCompositeOperation = 'lighter'
 
-  if (v.atmosphere) {
+  if (v.atmosphere && scene !== 'Caustic') {
     haze(c, -w * 0.25, 40, w, 590, a, 0.075 + power * s.mid * 0.14)
     haze(c, w * 0.31, -50, w, 620, b, 0.085 + strike * 0.045)
   }
@@ -106,6 +107,10 @@ export function drawScene(c: Context, s: SoundFrame, v: VizSettings, colors: Col
     }
   }
 
+  if (drawStudio(c, scene, s, v, colors, reduced)) {
+    c.restore()
+    return
+  }
   if (scene === 'Eclipse') {
     const r = 182 + s.bass * power * 63 + strike * 14
     const turn = v.rotation ? t * 0.18 : 0
@@ -299,6 +304,8 @@ export function drawPreview(canvas: HTMLCanvasElement, v: VizSettings, colors: C
   if (!c) return
   const s = new SoundFrame()
   for (let i = 0; i < BANDS; i++) s.bands[i] = 0.12 + noise(i) * 0.6
+  for (let i = 0; i < s.wave.length; i++) s.wave[i] = 128 + 57*sin(i*.064) + 24*sin(i*.18)
+  for (let i = 0; i < s.history.length; i++) s.history[i] = s.bands[i%BANDS] * (.6 + .35*sin(i*.028))
   s.bass = 0.3
   s.mid = 0.22
   s.time = 3.5

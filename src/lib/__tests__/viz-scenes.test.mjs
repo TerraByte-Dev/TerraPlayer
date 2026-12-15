@@ -92,3 +92,27 @@ test('visualizer settings round-trip in backups including zero and false values'
   assert.deepEqual(read(visualizer), visualizer)
   assert.deepEqual(read(undefined), DEFAULT_VIZ)
 })
+
+test('live scopes reuse one packet and retain only six seconds of frequency history', () => {
+  const read = createBandReader({
+    context: { sampleRate: 48000 }, fftSize: 2048, frequencyBinCount: 1024,
+    getByteFrequencyData(buf) { buf.fill(255) },
+    getByteTimeDomainData(buf) { buf.fill(153) },
+  }, true)
+  const packet = read()
+  assert.equal(read(), packet)
+  assert.equal(packet.length, 576)
+  const s = new SoundFrame()
+  for (let i = 0; i < 361; i++) s.update(packet, 1 / 30, false)
+  assert.equal(s.head, 1)
+  assert.equal(s.history.length, 180 * BANDS)
+  assert.ok(s.history.every(x => x > 0.99))
+  assert.ok(s.wave.every(x => x === 153))
+})
+
+test('all studio scenes survive backup and restore', () => {
+  for (const scene of ['Caustic', 'Atlas', 'Waveform', 'Radial', 'Spectrogram', 'Waterfall']) {
+    const visualizer = { ...DEFAULT_VIZ, scene, color: 'Ember', eco: true }
+    assert.deepEqual(parseSettingsExport(JSON.stringify({ kind: EXPORT_KIND, visualizer })).visualizer, visualizer)
+  }
+})

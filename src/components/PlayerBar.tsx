@@ -89,6 +89,7 @@ export default function PlayerBar() {
   const track = currentTrack()
 
   const deckEl = (deck: Deck) => (deck === 'a' ? deckARef.current : deckBRef.current)
+  const playSerial = usePlayerStore(s => s.playSerial)
   const activeEl = () => deckEl(activeDeckRef.current)
 
   function clearRetire() {
@@ -165,7 +166,7 @@ export default function PlayerBar() {
       releaseDeck(fromEl)
     }
     activeDeckRef.current = toDeck
-  }, [track?.id])
+  }, [track?.id, playSerial])
 
   useEffect(() => {
     const el = activeEl()
@@ -213,7 +214,11 @@ export default function PlayerBar() {
     const unsub = window.hub.onVisualizerCommand((command) => {
       if (command.type === 'prev') previous()
       if (command.type === 'next') next()
-      if (command.type === 'toggle') setPlaying(!usePlayerStore.getState().isPlaying)
+      if (command.type === 'toggle') {
+        const state = usePlayerStore.getState()
+        if (state.currentTrack()) setPlaying(!state.isPlaying)
+        else if (state.upNext.length) next()
+      }
       if (command.type === 'seek') seekTo(command.time)
       if (command.type === 'volume') setVolume(command.volume)
       if (command.type === 'requestState') setSnapshotEpoch((n) => n + 1)
@@ -267,6 +272,7 @@ export default function PlayerBar() {
     function onKey(e: KeyboardEvent) {
       // Yield while a tool/Settings/Downloader overlay owns the keyboard (e.g. Snake/2048 use Space + arrows).
       const ui = useUiStore.getState()
+      if (useContextMenuStore.getState().open) return
       if (ui.overlayOpen || ui.arcadeFocus) return // a modal, or a focused arcade cabinet, owns the keys
       const el = document.activeElement as HTMLElement | null
       const tag = el?.tagName
@@ -275,7 +281,7 @@ export default function PlayerBar() {
       const st = usePlayerStore.getState()
       switch (e.key) {
         case ' ':
-        case 'Spacebar': e.preventDefault(); if (st.currentTrack()) setPlaying(!st.isPlaying); break
+        case 'Spacebar': e.preventDefault(); if (st.currentTrack()) setPlaying(!st.isPlaying); else if (st.upNext.length) next(); break
         case 'ArrowRight': e.preventDefault(); if (e.shiftKey) next(); else seekTo((st.currentTime || 0) + 5); break
         case 'ArrowLeft': e.preventDefault(); if (e.shiftKey) previous(); else seekTo((st.currentTime || 0) - 5); break
         case 'ArrowUp': e.preventDefault(); setVolume(Math.min(1, st.volume + 0.05)); break
@@ -392,7 +398,7 @@ export default function PlayerBar() {
     if (!track) return
     e.preventDefault()
     openMenu(e.clientX, e.clientY, [
-      { label: 'View / edit tags', icon: <Tag size={12} />, onClick: () => openPanel('metadata') },
+      { label: 'View / edit tags', icon: <Tag size={12} />, onClick: () => selectTrack(track.id) },
       ...(upNext.length > 0 ? [{
         label: 'Clear Up Next',
         icon: <X size={12} />,
@@ -454,7 +460,9 @@ export default function PlayerBar() {
         style={{ width: 'clamp(152px, 21vw, 300px)' }}
         onContextMenu={handleCoverContextMenu}
       >
-        <VectorGridCover src={track?.coverUrl} label={`A:${trackId}`} size={60} />
+        <button disabled={!track} title="Edit playing track tags" onClick={() => track && selectTrack(track.id)}>
+          <VectorGridCover src={track?.coverUrl} label={`A:${trackId}`} size={60} />
+        </button>
         <div className="min-w-0 flex-1">
           <p
             className="font-lcd text-[14px] truncate leading-tight"
@@ -463,7 +471,6 @@ export default function PlayerBar() {
             onClick={() => {
               if (!track) return
               selectTrack(track.id)
-              openPanel('metadata')
             }}
           >
             {track?.title || 'nothing playing'}
@@ -491,8 +498,8 @@ export default function PlayerBar() {
           <SkipBack size={12} />
         </button>
         <button
-          onClick={() => setPlaying(!isPlaying)}
-          disabled={!track}
+          onClick={() => track ? setPlaying(!isPlaying) : next()}
+          disabled={!track && !upNext.length}
           title={isPlaying ? 'Pause' : 'Play'}
           className="metal-key is-primary main-play"
           style={{ width: 40, height: 40 }}

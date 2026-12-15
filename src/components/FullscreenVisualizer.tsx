@@ -78,16 +78,36 @@ export default function FullscreenVisualizer({ source = 'analyser', onClose }: P
     if (onClose) onClose()
     else window.hub.closeVisualizerPopout()
   }
+  const held = useRef(false)
+  const restoreVolume = useRef(.8)
   function wake() {
     setAwake(true)
     window.clearTimeout(hide.current)
-    if (!panel && playback.isPlaying) hide.current = window.setTimeout(() => setAwake(false), 3200)
+    if (held.current) return
+    hide.current = window.setTimeout(() => {
+      root.current?.focus({ preventScroll: true })
+      setPanel(null)
+      setAwake(false)
+    }, panel ? 9000 : 3000)
   }
   useEffect(() => {
     root.current?.focus()
-    wake()
+    const release = () => {
+      if (held.current) { held.current = false; wake() }
+    }
+    window.addEventListener('blur', release)
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
+    return () => {
+      window.removeEventListener('blur', release)
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
+    }
+  }, [panel])
+  useEffect(() => {
+    if (awake) wake()
     return () => window.clearTimeout(hide.current)
-  }, [panel, playback.isPlaying, playback.queue.nowPlaying?.id])
+  }, [panel, awake])
 
   function handleKey(e: React.KeyboardEvent) {
     if (e.altKey || e.ctrlKey || e.metaKey) return
@@ -111,8 +131,8 @@ export default function FullscreenVisualizer({ source = 'analyser', onClose }: P
     } else if (e.key.toLowerCase() === 'v') {
       if (e.repeat) return
       setPanel(panel === 'settings' ? null : 'settings')
-    } else if (/^[1-4]$/.test(e.key)) {
-      useVizStore.getState().update({ scene: SCENES[Number(e.key) - 1], follow: false })
+    } else if (/^[0-9]$/.test(e.key)) {
+      useVizStore.getState().update({ scene: SCENES[(Number(e.key) + 9) % 10], follow: false })
     } else if ((e.target as HTMLElement).closest('input,button')) {
       if (e.key === ' ') e.stopPropagation()
     } else if (source === 'ipc' && e.key === ' ') {
@@ -141,8 +161,8 @@ export default function FullscreenVisualizer({ source = 'analyser', onClose }: P
 
   return (
     <div ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Music visualizer"
-      className={`viz-stage fixed inset-0 no-drag ${awake || panel || !playback.isPlaying ? '' : 'viz-sleep'}`}
-      onPointerMove={wake} onKeyDown={handleKey} onPointerDown={wake}
+      className={`viz-stage fixed inset-0 no-drag ${awake ? '' : 'viz-sleep'}`}
+      onPointerMove={wake} onKeyDown={handleKey} onWheel={wake} onPointerDownCapture={() => { held.current = true; wake() }}
       onContextMenu={e => e.preventDefault()}>
       <SceneCanvas ipc={source === 'ipc'} playing={playback.isPlaying}
         trackId={playback.queue.nowPlaying?.id} onProfile={setProfile} />
@@ -174,19 +194,23 @@ export default function FullscreenVisualizer({ source = 'analyser', onClose }: P
           </div>
           <div className="viz-transport">
             <button aria-label="Previous" onClick={() => runCommand({ type: 'prev' })}><SkipBack size={17} /></button>
-            <button className="viz-play" aria-label={playback.isPlaying ? 'Pause' : 'Play'} disabled={!playback.queue.nowPlaying}
+            <button className="viz-play" aria-label={playback.isPlaying ? 'Pause' : 'Play'} disabled={!playback.queue.nowPlaying && !playback.queue.upNext.length}
               onClick={() => runCommand({ type: 'toggle' })}>
               {playback.isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
             </button>
             <button aria-label="Next" onClick={() => runCommand({ type: 'next' })}><SkipForward size={17} /></button>
           </div>
           <div className="viz-volume">
-            {playback.volume ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            <button aria-label={playback.volume ? 'Mute' : 'Unmute'} onClick={() => {
+              if (playback.volume) restoreVolume.current = playback.volume
+              runCommand({ type: 'volume', volume: playback.volume ? 0 : restoreVolume.current })
+            }}>{playback.volume ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
             <input type="range" min={0} max={1} step={0.01} value={playback.volume} aria-label="Volume"
               onChange={e => runCommand({ type: 'volume', volume: Number(e.target.value) })} />
+            <output>{Math.round(playback.volume * 100)}%</output>
           </div>
           <div className="viz-seek">
-            {fmtDuration(playback.currentTime)}
+            <span>{fmtDuration(playback.currentTime)}</span>
             <input type="range" aria-label="Seek" min={0} max={playback.duration || 0} step={0.1}
               style={{ '--progress': `${playback.duration ? playback.currentTime / playback.duration * 100 : 0}%` } as React.CSSProperties}
               value={Math.min(playback.currentTime, playback.duration || 0)}

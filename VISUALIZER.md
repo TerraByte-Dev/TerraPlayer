@@ -3,8 +3,8 @@
 Start a track and click **Visualizer** in the library banner or the expand button in the player bar.
 To use another monitor, click **Pop out to display** and choose the display.
 
-Move the pointer to show the controls. They fade after a few seconds of playback.
-**V** opens Visuals. **1–4** select scenes. **Esc** closes an open panel first, then exits.
+Move the pointer to show the controls. The controls and cursor hide after three idle seconds, even over the transport. An open drawer stays visible for nine idle seconds. Dragging suspends the timer.
+**V** opens Visuals. **1–9** and **0** select scenes. **Esc** closes an open panel first, then exits.
 **Queue** lets you remove upcoming tracks. The transport includes play, pause, skip, seek and volume.
 
 | Key | Scene | Response |
@@ -13,13 +13,19 @@ Move the pointer to show the controls. They fade after a few seconds of playback
 | 2 | Silk | A sheet of filaments folds with the music. Individual frequencies pull different parts of the sheet. |
 | 3 | Ridge | A striped sun and layered ridgelines respond to low notes and sharp attacks. |
 | 4 | Spectrum | Frequency bars, a radial spectrum or both. Enable Mirror to place bass in the middle. |
+| 5 | Caustic | A twisting ribbon of light folds around a glass core. Bass opens the loop and attacks light its edges. |
+| 6 | Atlas | The waveform, radial bars, spectrogram and waterfall share a single live signal. |
+| 7 | Waveform | A triggered trace of the most recent 512 samples. |
+| 8 | Radial | 290 spokes interpolate the measured bands around a circle. |
+| 9 | Spectrogram | Six seconds of frequency history scroll left. Bass sits at the bottom. |
+| 0 | Waterfall | The same history forms a landscape with fresh samples at the front. |
 
 ## Controls and persistence
 
-- **Theme** follows the player. Glacier, Nebula and Solar change the scene colors independently.
+- **Theme** follows the player in scenes 1–4. Scenes 5 through 0 call that slot **Original** and use cyan and copper. Pick a palette in **Customize** to override it.
 - **Sensitivity** scales the audio response. **Glow** adjusts light intensity. **Motion** sets the speed of the pattern. At zero, the music can still move the scene.
 - **Stars**, **Embers**, **Atmosphere** and **Grid** work across scenes. Rotation and spectrum layers appear where relevant.
-- **Eco mode** limits drawing to 30 fps and 0.52 megapixels. Standard mode targets up to 45 fps with a 0.92 megapixel canvas in fullscreen and 0.59 megapixels in the popout. The controls stay at display resolution.
+- **Eco mode** limits drawing to 30 fps and 0.41 megapixels. Standard mode targets up to 45 fps with a 0.74 megapixel canvas in fullscreen and 0.46 megapixels in the popout. The controls stay at display resolution.
 - **Reduce motion** in Appearance stops pattern travel, suppresses impact pulses, softens the audio response and caps drawing at 20 fps.
 - **Reset** restores the visualizer defaults. Existing saved layer choices migrate to Spectrum. A fresh installation opens on Eclipse.
 
@@ -47,7 +53,8 @@ bands drive transient detection. Attack and decay use elapsed time.
 
 `SceneCanvas.tsx` schedules draws only during playback or when something changes, including a paused
 resize or palette change. Static thumbnails share the Canvas 2D renderer in `viz-draw.ts`.
-The popout receives 64-byte band frames via the existing audio IPC channel during playback and
+Live Studio scenes in `viz-studio.ts` use a fixed ring buffer of 180 spectra and require no Python, model download or file pre-analysis.
+The popout receives 576-byte frames (64 bands and 512 waveform samples) via the existing audio IPC channel during playback and
 uses the same renderer without opening another audio context. A playback-only timer in the
 main renderer samples the audio even when that window stops drawing. The app relays theme changes over
 `viz:theme`.

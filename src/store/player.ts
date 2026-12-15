@@ -9,6 +9,7 @@ export type RepeatMode = 'off' | 'all' | 'one'
 export type { AudioPreset, EqSettings } from '@/lib/audio-math'
 
 interface PlayerState {
+  playSerial: number
   queue: Track[]
   shuffledQueue: Track[]
   queueIndex: number
@@ -49,6 +50,7 @@ interface PlayerState {
 }
 
 export const usePlayerStore = create<PlayerState>()(persist((set, get) => ({
+  playSerial: 0,
   queue: [],
   shuffledQueue: [],
   queueIndex: 0,
@@ -77,9 +79,9 @@ export const usePlayerStore = create<PlayerState>()(persist((set, get) => ({
     const idx = q.findIndex((t) => t.id === track.id)
     const realIdx = idx >= 0 ? idx : 0
     if (get().shuffle) {
-      set({ queue: q, shuffledQueue: buildShuffled(q, realIdx), queueIndex: 0, isPlaying: true })
+      set({ playSerial: get().playSerial + 1, currentTime: 0, queue: q, shuffledQueue: buildShuffled(q, realIdx), queueIndex: 0, isPlaying: true })
     } else {
-      set({ queue: q, queueIndex: realIdx, isPlaying: true })
+      set({ playSerial: get().playSerial + 1, currentTime: 0, queue: q, queueIndex: realIdx, isPlaying: true })
     }
   },
 
@@ -89,16 +91,16 @@ export const usePlayerStore = create<PlayerState>()(persist((set, get) => ({
     if (upNext.length > 0) {
       const promoted = promoteUpNext({ queue, shuffledQueue, upNext, queueIndex, shuffle })
       if (promoted) {
-        set({ ...promoted, isPlaying: true, currentTime: 0 })
+        set({ ...promoted, isPlaying: true, currentTime: 0, playSerial: get().playSerial + 1 })
         return
       }
     }
 
     const aq = get().activeQueue()
     if (queueIndex < aq.length - 1) {
-      set({ queueIndex: queueIndex + 1, isPlaying: true, currentTime: 0 })
+      set({ queueIndex: queueIndex + 1, isPlaying: true, currentTime: 0, playSerial: get().playSerial + 1 })
     } else if (repeat === 'all') {
-      set({ queueIndex: 0, isPlaying: true, currentTime: 0 })
+      set({ queueIndex: 0, isPlaying: true, currentTime: 0, playSerial: get().playSerial + 1 })
     }
   },
 
@@ -107,7 +109,7 @@ export const usePlayerStore = create<PlayerState>()(persist((set, get) => ({
     if (currentTime > 3) {
       set({ currentTime: 0 })
     } else if (queueIndex > 0) {
-      set({ queueIndex: queueIndex - 1, isPlaying: true, currentTime: 0 })
+      set({ queueIndex: queueIndex - 1, isPlaying: true, currentTime: 0, playSerial: get().playSerial + 1 })
     }
   },
 

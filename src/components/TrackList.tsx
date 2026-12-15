@@ -1,7 +1,7 @@
 import { ScenePreview } from './SceneCanvas'
 import { useVizStore } from '@/store/visualizer'
 import React, { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef } from 'react'
-import { Pencil, Search, Maximize2, ArrowUp, ArrowDown, ChevronUp, ChevronDown, Play, Pause, FolderPlus, Music, X, AlertCircle, ListPlus, ListEnd, FolderOpen, Tag, ListMusic, ListX, Trash2 } from 'lucide-react'
+import { LocateFixed, Pencil, Search, Maximize2, ArrowUp, ArrowDown, ChevronUp, ChevronDown, Play, Pause, FolderPlus, Music, X, AlertCircle, ListPlus, ListEnd, FolderOpen, Tag, ListMusic, ListX, Trash2 } from 'lucide-react'
 import { useLibraryStore } from '@/store/library'
 import { usePlayerStore } from '@/store/player'
 import { useContextMenuStore } from '@/store/contextMenu'
@@ -56,8 +56,6 @@ export default function TrackList() {
   const setPlaying = usePlayerStore((s) => s.setPlaying)
   const addToUpNext = usePlayerStore((s) => s.addToUpNext)
   const playNext = usePlayerStore((s) => s.playNext)
-  const scene = useVizStore(s => s.scene)
-  const color = useVizStore(s => s.color)
   const currentId = usePlayerStore((s) => s.currentTrack()?.id ?? null)
   const { openMenu } = useContextMenuStore()
 
@@ -90,33 +88,28 @@ export default function TrackList() {
     }
   }, [folders.length])
 
-  const loadAsyncTracks = useCallback(async () => {
-    if (sidebarView.kind === 'tag') {
-      setTagViewLoading(true)
-      const t = await hub.getTracksForTag(sidebarView.tagId)
-      setTagViewLoading(false)
-      setAsyncTracks(t)
-    } else if (sidebarView.kind === 'playlist') {
-      setTagViewLoading(true)
-      const t = await hub.getTracksForPlaylist(sidebarView.playlistId)
-      setTagViewLoading(false)
-      setAsyncTracks(t)
-    } else {
-      setAsyncTracks([])
+  const request = useRef(0)
+  const loadAsyncTracks = useCallback(async (quiet = false) => {
+    const token = ++request.current
+    if (!quiet) setTagViewLoading(sidebarView.kind !== 'all')
+    try {
+      const rows = sidebarView.kind === 'tag' ? await hub.getTracksForTag(sidebarView.tagId)
+        : sidebarView.kind === 'playlist' ? await hub.getTracksForPlaylist(sidebarView.playlistId) : []
+      if (token === request.current) setAsyncTracks(rows)
+    } catch (error) {
+      if (token === request.current) useLibraryStore.setState({ error: String(error) })
+    } finally {
+      if (token === request.current) setTagViewLoading(false)
     }
   }, [sidebarView])
 
-  // Re-fetch tag/playlist views when the library is rescanned (storeTracks changes)
-  // so they never display stale tracks after a scan re-links or removes songs.
-  useEffect(() => { loadAsyncTracks() }, [loadAsyncTracks, storeTracks])
-
-  // Swipe mode adds songs to a tag one at a time. Refetch an open view of a tag quietly: no
-  // tagViewLoading, so the list doesn't flash "scanning..." or lose its scroll position.
   useEffect(() => {
-    if (!tagEpoch || sidebarView.kind !== 'tag') return
-    let cancelled = false
-    hub.getTracksForTag(sidebarView.tagId).then((t) => { if (!cancelled) setAsyncTracks(t) })
-    return () => { cancelled = true }
+    loadAsyncTracks()
+    return () => { request.current++ }
+  }, [loadAsyncTracks, storeTracks])
+
+  useEffect(() => {
+    if (tagEpoch && sidebarView.kind === 'tag') loadAsyncTracks(true)
   }, [tagEpoch])
 
   // Sorted + filtered — memoized to avoid recomputing on every player tick
@@ -225,18 +218,17 @@ export default function TrackList() {
 
   function handleCoverClick(e: React.MouseEvent, track: Track) {
     e.stopPropagation()
+    selectTrack(track.id)
     const isCurrent = currentId === track.id
     if (isCurrent) {
       setPlaying(!isPlaying)
     } else {
-      selectTrack(track.id)
       playTrack(track, filtered)
     }
   }
 
   function handleContextMenu(e: React.MouseEvent, track: Track) {
     e.preventDefault()
-    selectTrack(track.id)
     const playlistItems = playlists.map((playlist) => ({
       label: `Add to ${playlist.name}`,
       icon: <ListMusic size={12} />,
@@ -269,20 +261,35 @@ export default function TrackList() {
       {
         label: 'Play next',
         icon: <ListPlus size={12} />,
-        onClick: () => playNext(track),
+        onClick: () => { playNext(track); openPanel('queue') },
       },
       {
         label: 'Add to queue',
         icon: <ListEnd size={12} />,
-        onClick: () => addToUpNext(track),
+        onClick: () => { addToUpNext(track); openPanel('queue') },
       },
-      ...(playlistItems.length > 0 ? [{ separator: true }, ...playlistItems] : []),
+      {
+        label: 'Add to playlist…',
+        icon: <ListMusic size={12} />,
+        onClick: () => openMenu(e.clientX, e.clientY, [
+          { label: '← Back to track', onClick: () => handleContextMenu(e, track) },
+          { separator: true },
+          ...playlistItems,
+          { label: 'New playlist…', icon: <ListPlus size={12} />, onClick: () => {
+            selectTrack(track.id)
+            requestAnimationFrame(() => {
+              document.querySelector<HTMLButtonElement>('[data-add-playlist][aria-expanded=false]')?.click()
+              requestAnimationFrame(() => document.querySelector<HTMLInputElement>('input[placeholder="new playlist..."]')?.focus())
+            })
+          } },
+        ]),
+      },
       ...(removeFromPlaylistItem.length > 0 ? [{ separator: true }, ...removeFromPlaylistItem] : []),
       { separator: true },
       {
         label: 'View / edit tags',
         icon: <Tag size={12} />,
-        onClick: () => { selectTrack(track.id); openPanel('metadata') },
+        onClick: () => { selectTrack(track.id) },
       },
       {
         label: 'Reveal in folder',
@@ -324,7 +331,7 @@ export default function TrackList() {
   if (folders.length === 0 && storeTracks.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-4 px-8 text-center library-welcome">
-        <div className="welcome-art"><ScenePreview scene={scene} color={color} large /></div>
+        <div className="welcome-art"><BannerArt /></div>
         <div>
           <h1>Your music, offline.</h1>
           <p>Drop songs or a folder anywhere to start your library.</p>
@@ -420,7 +427,7 @@ export default function TrackList() {
           <span>{sidebarView.kind === 'all' ? 'Library' : sidebarView.kind} / {filtered.length} {filtered.length === 1 ? 'track' : 'tracks'}</span>
           <h1 title={viewTitle}>{viewTitle}</h1>
           <div className="library-actions">
-            <button disabled={!filtered.length} onClick={() => handleRowDoubleClick(filtered[0])}>
+            <button disabled={!filtered.length} onClick={() => playTrack(filtered[0], filtered)}>
               <Play size={13} fill="currentColor" /> {searchQuery ? 'Play results' : 'Play all'}
             </button>
             <button onClick={addFolder} title="Add folder"><FolderPlus size={15} /><span>Add folder</span></button>
@@ -430,7 +437,7 @@ export default function TrackList() {
           await window.hub.setMainFullscreen(true)
           usePlayerStore.getState().setVizFullscreen(true)
         }}>
-          <ScenePreview scene={scene} color={color} large />
+          <BannerArt />
           <span><Maximize2 size={13} /> Visualizer</span>
         </button>
       </header>
@@ -445,6 +452,10 @@ export default function TrackList() {
             <Pencil size={13} /><span>Edit track</span>
           </button>
         )}
+        {currentId != null && <button title="Locate playing track" aria-label="Locate playing track" onClick={() => {
+          setSearchQuery('')
+          useLibraryStore.setState({ sidebarView: { kind: 'all' }, revealTrackId: currentId })
+        }}><LocateFixed size={15} /></button>}
         <button title="Reverse sort order" onClick={() => handleSort(sortKey)}>
           <span>{sortKey === 'added' ? 'Order added' : sortKey === 'playlist' ? 'Path' : sortKey}</span>
           {sortAsc ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
@@ -519,6 +530,10 @@ export default function TrackList() {
               key={track.id}
               onClick={() => handleRowClick(track)}
               onDoubleClick={() => handleRowDoubleClick(track)}
+              tabIndex={0}
+              onKeyDown={e => {
+                if (e.key === 'Enter') handleRowDoubleClick(track)
+              }}
               onContextMenu={(e) => handleContextMenu(e, track)}
               className="library-row cursor-pointer select-none transition-colors group"
               style={{
@@ -533,11 +548,11 @@ export default function TrackList() {
             >
               {/* ID / play indicator */}
               <span style={{ color: isCurrentTrack ? 'var(--accent)' : undefined }}>
-                {isCurrentTrack ? '▶' : String(slot).padStart(4, '0')}
+                {isCurrentTrack ? <i aria-label={isPlaying ? 'Playing' : 'Paused'} className={isPlaying ? 'tape-level running' : 'tape-level'}><b /><b /><b /><b /></i> : String(slot).padStart(4, '0')}
               </span>
 
               {/* Cover */}
-              <div className="relative cursor-pointer w-[30px]" onClick={(e) => handleCoverClick(e, track)}>
+              <div className="relative cursor-pointer w-[30px]" onClick={(e) => handleCoverClick(e, track)} onDoubleClick={e => e.stopPropagation()}>
                 <VectorGridCover src={track.coverUrl} label={`A:${String(track.id).padStart(3, '0')}`} size={30} />
                 <div
                   className={`absolute inset-0 flex items-center justify-center transition-opacity ${
@@ -555,7 +570,7 @@ export default function TrackList() {
               {/* Title */}
               <span
                 className="truncate"
-                style={{ color: isCurrentTrack ? 'var(--accent)' : '#e5eeef' }}
+                style={{ color: isCurrentTrack ? 'var(--accent)' : '#eee8d9' }}
                 title={track.title || undefined}
               >
                 {track.title || '—'}
@@ -592,4 +607,11 @@ export default function TrackList() {
       </div>
     </div>
   )
+}
+
+function BannerArt() {
+  const scene = useVizStore(s => s.scene)
+  const color = useVizStore(s => s.color)
+  const hidden = usePlayerStore(s => s.vizFullscreen)
+  return hidden ? null : <ScenePreview scene={scene} color={color} large />
 }

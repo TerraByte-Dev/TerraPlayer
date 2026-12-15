@@ -11,25 +11,19 @@ export default function TagPanel() {
 
   const [trackTags, setTrackTags] = useState<Tag[]>([])
   const [newName, setNewName] = useState('')
+  const [ready, setReady] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     // Clear immediately so a slow fetch can't briefly show the previous song's tags.
-    setTrackTags([])
+    setReady(false)
     if (!track) return
     let cancelled = false
-    hub.getTrackTags(track.id).then((t) => { if (!cancelled) setTrackTags(t) })
+    hub.getTrackTags(track.id).then(t => {
+      if (!cancelled) { setTrackTags(t); setReady(true) }
+    }).catch(error => useLibraryStore.setState({ error: String(error) }))
     return () => { cancelled = true }
-  }, [track?.id])
-
-  // Swipe mode adds tags one song at a time. Refetch in place (no clear, so no flicker) in case it
-  // tagged the selected song.
-  useEffect(() => {
-    if (!tagEpoch || !track) return
-    let cancelled = false
-    hub.getTrackTags(track.id).then((t) => { if (!cancelled) setTrackTags(t) })
-    return () => { cancelled = true }
-  }, [tagEpoch])
+  }, [track?.id, tagEpoch])
 
   if (!track) return null
 
@@ -44,18 +38,32 @@ export default function TagPanel() {
       next = [...Array.from(tagIds), tag.id]
     }
     setSaving(true)
-    await hub.setTrackTags(track.id, next)
-    useSwipeStore.getState().syncTrack(track.id, next)
-    const updated = await hub.getTrackTags(track.id)
-    setTrackTags(updated)
-    setSaving(false)
+    try {
+      await hub.setTrackTags(track.id, next)
+      useSwipeStore.getState().syncTrack(track.id, next)
+      useLibraryStore.getState().bumpTagEpoch()
+    } catch (error) {
+      useLibraryStore.setState({ error: String(error) })
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function handleCreate() {
-    if (!newName.trim()) return
-    await hub.createTag(newName.trim(), 'custom' as TagKind)
-    setNewName('')
-    loadTags()
+    if (!track || saving || !ready || !newName.trim()) return
+    setSaving(true)
+    try {
+      const created = await hub.createTag(newName.trim(), 'custom' as TagKind)
+      await hub.addTrackToTag(created.id, track.id)
+      useSwipeStore.getState().syncTrack(track.id, [...tagIds, created.id])
+      useLibraryStore.getState().bumpTagEpoch()
+      setNewName('')
+      await loadTags()
+    } catch (error) {
+      useLibraryStore.setState({ error: String(error) })
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -69,7 +77,8 @@ export default function TagPanel() {
             <button
               key={tag.id}
               onClick={() => toggleTag(tag)}
-              disabled={saving}
+              aria-pressed={active}
+              disabled={!ready || saving}
               title={`#${tag.name}`}
               className={`px-2.5 py-1 font-term text-[12px] transition-colors max-w-full overflow-clip [overflow-clip-margin:12px] text-ellipsis whitespace-nowrap ${active ? 'phosphor-glow' : ''}`}
               style={{
@@ -105,7 +114,7 @@ export default function TagPanel() {
           onBlur={(e) => (e.currentTarget.style.borderColor = 'rgb(var(--accent-rgb) / 0.25)')}
         />
         <button
-          onClick={handleCreate}
+          disabled={!ready || saving || !newName.trim()} title="Create and apply tag" onClick={handleCreate}
           className="metal-key is-primary p-1.5"
         >
           <Plus size={13} />
