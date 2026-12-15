@@ -1,8 +1,12 @@
-export const SCENES = ['Eclipse', 'Silk', 'Ridge', 'Spectrum'] as const
+export const SCENES = ['Eclipse', 'Silk', 'Ridge', 'Spectrum', 'Caustic', 'Atlas', 'Waveform', 'Radial', 'Spectrogram', 'Waterfall'] as const
 export type Scene = typeof SCENES[number]
 
 export const COLORS = {
   Theme: null,
+  Ember: ['#ed3a36', '#ffe4a1'],
+  Orchid: ['#ed54cd', '#ffcb75'],
+  Tide: ['#26ecc4', '#deefff'],
+  Silver: ['#a0b8d2', '#fff5e8'],
   Glacier: ['#5c80ff', '#44ffe3'],
   Nebula: ['#995aff', '#ff669d'],
   Solar: ['#ff4921', '#ffcf65'],

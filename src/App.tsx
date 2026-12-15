@@ -227,10 +227,11 @@ export default function App() {
         </main>
 
         {showMetadataPanel && (
-          <aside className="w-60 flex-shrink-0 flex flex-col overflow-y-auto border-l"
+          <aside key={selectedTrackId} aria-label="Track details" className="w-60 flex-shrink-0 flex flex-col overflow-y-auto border-l"
             style={{ background: 'var(--bg-1)', borderColor: 'rgb(var(--accent-rgb) / 0.18)' }}>
-            <div className="sticky top-0 z-10 h-9 flex items-center justify-end px-3 border-b"
+            <div className="sticky top-0 z-10 h-9 shrink-0 flex items-center justify-between px-3 border-b"
               style={{ background: 'var(--bg-1)', borderColor: 'rgb(var(--accent-rgb) / 0.10)' }}>
+              <span className="font-term text-xs truncate mr-2">{useLibraryStore.getState().selectedTrack()?.title || 'Track details'}</span>
               <button
                 onClick={toggleRightPanel}
                 title="Close panel"
@@ -239,9 +240,9 @@ export default function App() {
                 <X size={12} />
               </button>
             </div>
-            <MetadataEditor />
-            <div className="mx-4" style={{ borderTop: '1px solid rgb(var(--accent-rgb) / 0.08)' }} />
             <TagPanel />
+            <div className="mx-4" style={{ borderTop: '1px solid rgb(var(--accent-rgb) / 0.08)' }} />
+            <MetadataEditor />
             <div className="mx-4" style={{ borderTop: '1px solid rgb(var(--accent-rgb) / 0.08)' }} />
             <AddToPlaylist />
           </aside>

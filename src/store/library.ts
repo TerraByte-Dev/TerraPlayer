@@ -4,6 +4,24 @@ import { hub } from '@/lib/ipc'
 import { describeDrop } from '@/lib/library-core'
 import { usePlayerStore } from './player'
 
+// Preserve occurrence identity across both queue orders, including duplicates.
+function syncQueuedMetadata(tracks: Track[]) {
+  const state = usePlayerStore.getState()
+  if (!state.queue.length && !state.upNext.length) return
+  const fresh = new Map(tracks.map(t => [t.id, t]))
+  const replacements = new Map<Track, Track>()
+  function refresh(t: Track) {
+    const match = fresh.get(t.id)
+    if (!match || match.path !== t.path) return t
+    if (!replacements.has(t)) replacements.set(t, { ...t, ...match })
+    return replacements.get(t)!
+  }
+  usePlayerStore.setState({
+    queue: state.queue.map(refresh), shuffledQueue: state.shuffledQueue.map(refresh),
+    upNext: state.upNext.map(refresh),
+  })
+}
+
 export type SidebarView =
   | { kind: 'all' }
   | { kind: 'playlist'; playlistId: number; name: string }
@@ -77,6 +95,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         hub.listTags(),
         hub.listFolders(),
       ])
+      syncQueuedMetadata(tracks)
       // Drop a stale selection if its track no longer exists, so tag edits can't
       // land on a different song that may have inherited a reused row.
       const { selectedTrackId } = get()
@@ -93,6 +112,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   refreshTrack: async (path: string) => {
     const updated = await hub.refreshTrack(path)
     if (!updated) return
+    syncQueuedMetadata([updated])
     set((s) => ({
       tracks: s.tracks.map((t) => (t.path === path ? updated : t)),
     }))
@@ -238,7 +258,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   clearError: () => set({ error: null }),
 
   setSidebarView: (v) => set({ sidebarView: v }),
-  selectTrack: (id) => set({ selectedTrackId: id }),
+  selectTrack: (id) => set(id === null ? { selectedTrackId: null } : { selectedTrackId: id, rightPanelOpen: true, panelMode: 'metadata' }),
   toggleRightPanel: () => set((s) => ({ rightPanelOpen: !s.rightPanelOpen, panelMode: 'metadata' })),
   openPanel: (mode) => set({ rightPanelOpen: true, panelMode: mode }),
   closeDownloaderPanel: () => set((s) => (s.panelMode === 'downloader' ? { rightPanelOpen: false } : {})),

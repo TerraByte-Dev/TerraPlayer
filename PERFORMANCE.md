@@ -5,7 +5,7 @@ audited, the behavior-preserving optimizations that shipped, and the higher-risk
 items intentionally deferred (with rationale). It's a living doc — add to it when
 you do perf work so the next pass starts from the map, not from scratch.
 
-## Windows memory check for 2.7
+## Windows memory check for 2.8
 
 Measure the packaged player with no debugger attached. The target is under 200 MB of
 private resident memory for the whole process tree. Use decimal MB and sum Windows
@@ -21,7 +21,7 @@ Start the player and run the following command in a second PowerShell window.
 
 Pass `-PlayerId <main-process-id>` if several copies are open or the visualizer has
 focus. Scroll a library with covers, play and skip songs, seek into a crossfade, open
-Settings, cycle all four fullscreen scenes and open and close the popout several times.
+Settings, cycle all ten fullscreen scenes and open and close the popout several times.
 Pause and return to the library. The script exits with code 1 if a sample reaches
 200 MB. Windows counters update periodically and may miss short spikes.
 

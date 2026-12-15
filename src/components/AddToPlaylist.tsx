@@ -80,7 +80,7 @@ export default function AddToPlaylist() {
 
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
+        data-add-playlist aria-expanded={open}
         className="metal-key w-full py-1.5 font-term text-[12px] tracking-[1px] flex items-center justify-center gap-1.5"
       >
         <Plus size={12} style={{ transform: open ? 'rotate(45deg)' : 'none', transition: 'transform 120ms' }} />

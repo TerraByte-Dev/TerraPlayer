@@ -95,7 +95,9 @@ and moves — they're bound to the file's content, not its path.
 ![Eclipse and its live scene, color, response and layer controls](docs/assets/screenshots/eclipse.png)
 
 **Eclipse playing Night Circuit.** Press **V** to adjust the visuals while listening.
-Switch scenes with **1–4**, or turn on **Match scene to music** for an automatic choice.
+Press **5** for Caustic or **6** for Atlas. Keys **7**, **8**, **9** and **0** isolate each scope.
+Keys **1–4** select the classic scenes. **Match scene to music** chooses among those four.
+Leave the pointer still for three seconds to hide the fullscreen transport and cursor.
 [See how each scene responds](VISUALIZER.md).
 
 ![Library with cover art, search, quick actions and a scene preview](docs/assets/screenshots/library-scenes.png)

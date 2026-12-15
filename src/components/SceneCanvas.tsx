@@ -53,7 +53,7 @@ export function SceneCanvas({ ipc, playing, trackId, onProfile }: SceneProps) {
         nextDraw = (dirty || now - nextDraw >= interval ? now : nextDraw) + interval
         const dt = lastDraw ? Math.min(0.1, (now - lastDraw) / 1000) : 0
         if (playing) {
-          if (!ipc) read ??= createBandReader(getAnalyser())
+          if (!ipc) read ??= createBandReader(getAnalyser(), true)
           const data = read ? read() : packet
           if (data) {
             const before = sound.profile
@@ -78,7 +78,7 @@ export function SceneCanvas({ ipc, playing, trackId, onProfile }: SceneProps) {
     function resize() {
       const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight)
       // A second window also keeps the main library surface resident.
-      const cap = useVizStore.getState().eco ? 518400 : ipc ? 589824 : 921600
+      const cap = useVizStore.getState().eco ? 409600 : ipc ? 460800 : 737280
       const scale = Math.min(window.devicePixelRatio, Math.sqrt(cap / (w * h)))
       const width = Math.max(1, Math.round(w * scale))
       const height = Math.max(1, Math.round(h * scale))
@@ -131,8 +131,8 @@ export function ScenePreview({ scene, color, large = false }: { scene: Scene; co
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current!
-    canvas.width = large ? 640 : 240
-    canvas.height = large ? 292 : 110
+    canvas.width = large ? 480 : 176
+    canvas.height = large ? 220 : 80
     const draw = () => drawPreview(canvas, { ...DEFAULT_VIZ, scene }, sceneColors(color))
     draw()
     window.addEventListener(THEME_EVENT, draw)
@@ -141,5 +141,5 @@ export function ScenePreview({ scene, color, large = false }: { scene: Scene; co
       canvas.width = canvas.height = 0
     }
   }, [scene, color, large])
-  return <canvas ref={ref} width={large ? 640 : 240} height={large ? 292 : 110} aria-hidden />
+  return <canvas ref={ref} width={large ? 480 : 176} height={large ? 220 : 80} aria-hidden />
 }

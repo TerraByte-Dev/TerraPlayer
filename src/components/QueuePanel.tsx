@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { X, GripVertical } from 'lucide-react'
+import { useLibraryStore } from '@/store/library'
 import { usePlayerStore } from '@/store/player'
 import { fmtDuration } from '@/lib/ipc'
 import type { Track } from '@/lib/ipc'
@@ -25,6 +26,16 @@ export default function QueuePanel() {
   const aq = activeQueue()
   const remaining = aq.slice(queueIndex + 1)
   const { shown: shownRemaining, hidden: hiddenCount } = windowComingUp(remaining, limit)
+
+  function playQueued(section: QueueSection, index: number, track: Track) {
+    const state = usePlayerStore.getState()
+    const target = section === 'upNext' ? state.upNext[index] : state.activeQueue()[state.queueIndex + 1 + index]
+    if (target !== track) return
+    if (section !== 'upNext' || index !== 0) {
+      state.moveFutureTrack({ section, index }, { section: 'upNext', index: 0 })
+    }
+    if (usePlayerStore.getState().upNext[0] === track) state.next()
+  }
 
   function dropKey(section: QueueSection, index: number) {
     return `${section}-${index}`
@@ -67,13 +78,15 @@ export default function QueuePanel() {
         style={{ borderBottom: '1px solid rgb(var(--accent-rgb) / 0.10)' }}
       >
         <h3 className="font-mono text-[9px] uppercase tracking-[2px]" style={{ color: 'var(--accent2)' }}>QUEUE</h3>
+        <button className="order-last ml-3 text-xs hover:underline" title="Close queue" aria-label="Close queue"
+          onClick={() => useLibraryStore.setState({ rightPanelOpen: false })}><X size={16} /></button>
         {upNext.length > 0 && (
           <button
             onClick={clearUpNext}
-            className="font-term text-[11px] transition-opacity hover:opacity-70"
-            style={{ color: 'rgb(var(--ink-rgb) / 0.30)' }}
+            className="ml-auto font-term text-[13px] transition-opacity hover:opacity-70"
+            style={{ color: 'rgb(var(--ink-rgb) / 0.80)' }}
           >
-            clear
+            Clear Up Next
           </button>
         )}
       </div>
@@ -108,11 +121,13 @@ export default function QueuePanel() {
                 }}
               >
                 <GripVertical size={11} className="flex-shrink-0 cursor-grab" style={{ color: 'rgb(var(--ink-rgb) / 0.20)' }} />
-                <QueueRow track={track} />
+                <QueueRow track={track} play={() => playQueued('upNext', i, track)} />
                 <button
-                  onClick={() => removeFromUpNext(i)}
+                  aria-label={`Remove ${track.title} from Up Next`}
+                  title="Remove from Up Next"
+                  onClick={() => removeFromUpNext(i, track.id)}
                   className="flex-shrink-0 transition-opacity hover:opacity-70"
-                  style={{ color: 'rgb(var(--ink-rgb) / 0.20)' }}
+                  style={{ color: 'rgb(var(--ink-rgb) / 0.6)' }}
                 >
                   <X size={11} />
                 </button>
@@ -133,7 +148,7 @@ export default function QueuePanel() {
                 background: dragOver === dropKey('upNext', 0) ? 'rgb(var(--accent-rgb) / 0.06)' : undefined,
               }}
             >
-              drop here to play next
+              Right-click a song to queue it or drag one here from Coming Up.
             </div>
           )}
         </div>
@@ -158,13 +173,13 @@ export default function QueuePanel() {
                 }}
               >
                 <GripVertical size={11} className="flex-shrink-0 cursor-grab" style={{ color: 'rgb(var(--ink-rgb) / 0.20)' }} />
-                <QueueRow track={track} dim />
+                <QueueRow track={track} play={() => playQueued('comingUp', i, track)} />
                 <button
                   onClick={() => removeFromComingUp(i, track.id)}
                   title="remove from queue"
                   aria-label={`remove ${track.title || 'track'} from queue`}
                   className="flex-shrink-0 transition-opacity hover:opacity-70"
-                  style={{ color: 'rgb(var(--ink-rgb) / 0.20)' }}
+                  style={{ color: 'rgb(var(--ink-rgb) / 0.6)' }}
                 >
                   <X size={11} />
                 </button>
@@ -220,14 +235,16 @@ export default function QueuePanel() {
 const QueueRow = React.memo(function QueueRow({
   track,
   isCurrent,
-  dim,
+  play,
 }: {
-  track: Pick<Track, 'title' | 'artist' | 'coverUrl' | 'duration'>
+  track: Pick<Track, 'id' | 'title' | 'artist' | 'coverUrl' | 'duration'>
   isCurrent?: boolean
-  dim?: boolean
+  play?: () => void
 }) {
   return (
-    <div className={`flex items-center gap-2 min-w-0 flex-1 ${dim ? 'opacity-40' : ''}`}>
+    <button className="flex items-center gap-2 min-w-0 flex-1 text-left py-1 rounded hover:bg-white/10"
+      title={play ? 'Play this song now' : 'Edit playing track tags'}
+      onClick={play ?? (() => useLibraryStore.getState().selectTrack(track.id))}>
       <VectorGridCover src={track.coverUrl} size={28} />
       <div className="min-w-0 flex-1">
         <p
@@ -244,6 +261,6 @@ const QueueRow = React.memo(function QueueRow({
       <span className="font-term text-[11px] flex-shrink-0 tabular-nums" style={{ color: 'rgb(var(--ink-rgb) / 0.25)' }}>
         {fmtDuration(track.duration)}
       </span>
-    </div>
+    </button>
   )
 })

@@ -1,5 +1,5 @@
 .library-view, .library-welcome {
-  background: #060a0e;
+  background: #0e110f;
   color: #ecf4f6;
   container-type: inline-size;
   min-width: 0;
@@ -10,7 +10,7 @@
   position: relative;
   justify-content: space-between;
   align-items: center;
-  background: linear-gradient(115deg, rgb(var(--accent-rgb) / 0.07), transparent 60%), #060a0e;
+  background: linear-gradient(115deg, rgb(var(--accent-rgb) / 0.07), transparent 60%), #0e110f;
   border-bottom: 1px solid rgb(var(--accent-rgb) / 0.16);
   height: clamp(116px, 18vh, 164px);
   flex-shrink: 0;
@@ -85,7 +85,7 @@
 .library-row > span:not(:nth-child(3)) { font: 12px Inter, sans-serif; color: #9aabb7; }
 .library-row > span:first-child, .library-row > span:nth-child(6), .library-row > span:last-child { font: 11px "IBM Plex Mono", monospace; }
 .library-row > span:last-child { padding-right: 0; }
-.library-welcome { overflow-y: auto; background: radial-gradient(ellipse at 50% 28%, rgb(var(--accent-rgb) / 0.06), transparent 55%), #060a0e; }
+.library-welcome { overflow-y: auto; background: radial-gradient(ellipse at 50% 28%, rgb(var(--accent-rgb) / 0.06), transparent 55%), #0e110f; }
 .library-welcome h1 { font-size: 28px; }
 .library-welcome p { color: #a5bac5; }
 .library-welcome button { font: 13px Inter, sans-serif; letter-spacing: 0; border-radius: 6px; }
@@ -96,8 +96,8 @@
 .library-link { min-height: 35px; }
 .library-link span[title] { font: 13px Inter, sans-serif; text-shadow: none; }
 .library-link:hover { background-color: rgb(var(--accent-rgb) / 0.08); }
-.library-nav { background: #080e12 !important; }
-.player-strip .main-play { border-radius: 50%; }
+.library-nav { background: #101310 !important; }
+
 .player-strip .main-play:hover { filter: brightness(1.14); }
 .player-strip .lcd-panel { min-width: 120px; }
 @container (max-width: 810px) {
@@ -132,3 +132,34 @@
 
 /* Keep the audio elements and the library's scroll position while the stage covers them. */
 .showing-scene > :not(.viz-stage) { visibility: hidden; }
+
+/* Warm paper lettering and machined keys against the phosphor display. */
+.library-banner { background: linear-gradient(105deg, #242520, #111613 50%, #060907); border-bottom-color: #bda67242; }
+.library-summary > span, .library-nav .library-section > span { color: #debd87; }
+.library-summary h1, .library-welcome h1 { font: 500 32px/1.2 Georgia, serif; letter-spacing: -.65px; color: #f8edd7; }
+.library-summary h1 { font-size: clamp(23px, 4cqw, 33px); }
+.library-actions button, .library-toolbar button, .scene-launch span, .player-strip .metal-key.main-play {
+  border-radius: 3px; background: linear-gradient(#33352e,#20221e); border: 1px solid #080907;
+  box-shadow: inset 0 1px #fff2, inset 0 -2px #0005, 0 1px 2px #0008; color: #ece3d0;
+}
+.library-actions button:first-child, .player-strip .metal-key.main-play {
+  color: var(--accent); background: linear-gradient(#263b32,#12201a); border-color: var(--accent-deep);
+}
+.library-toolbar { background: #171a16; border-bottom: 1px solid #030503; }
+.library-toolbar label { background: #090d0a; border-radius: 2px; color: #c5bba3; border-color: #e6dec725; box-shadow: inset 0 2px 5px #0007; }
+.library-toolbar input::placeholder { color: #aba797; }
+.library-columns { background: linear-gradient(#232520,#191c18); box-shadow: inset 0 1px #fff1; }
+.library-columns button { color: #ddc59b !important; }
+.library-row { border-bottom-color: #e8d5a811; }
+.library-row:nth-child(odd) { background-color: #f1d1a007; }
+.library-row:hover { background-color: #f8da8b11; }
+.library-row > span:not(:nth-child(3)) { color: #c4bead; }
+.library-row > span:nth-child(3) { font: 500 13px Inter, sans-serif; }
+.library-row > span:first-child { color: #928e80; }
+.library-row > span:last-child { color: #dabc89; }
+.library-row:focus-visible { outline: 1px solid var(--ink); outline-offset: -2px; }
+.tape-level { height: 13px; display: inline-flex; gap: 2px; align-items: end; }
+.tape-level b { background: currentColor; width: 3px; height: 3px; transform-origin: bottom; }
+.tape-level.running b { height: 8px; }
+.tape-level.running b:nth-child(2) { height: 13px; }
+.tape-level.running b:nth-child(3) { height: 5px; }
